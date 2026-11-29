@@ -23,7 +23,9 @@ export default function Home() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = (warranties ?? []).filter((w) => {
-      if (status !== 'all' && getStatus(w, settings) !== status) return false;
+      if (status === 'family') {
+        if (!w.householdId) return false;
+      } else if (status !== 'all' && getStatus(w, settings) !== status) return false;
       if (category !== 'all' && w.category !== category) return false;
       if (!q) return true;
       return [w.productName, w.storeName, w.storeBranch, w.serialNumber, w.barcode].some((f) => f?.toLowerCase().includes(q));
@@ -85,6 +87,11 @@ export default function Home() {
 
           <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
             <Chip active={status === 'all'} onClick={() => setStatus('all')}>الكل</Chip>
+            {(warranties ?? []).some((w) => w.householdId) && (
+              <Chip active={status === 'family'} onClick={() => setStatus('family')}>
+                🏠 العائلة
+              </Chip>
+            )}
             {Object.entries(STATUS_LABELS).map(([id, label]) => (
               <Chip key={id} active={status === id} onClick={() => setStatus(id)}>
                 {id === 'claimed' ? 'مطالبة' : label}

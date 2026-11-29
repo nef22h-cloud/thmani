@@ -10,6 +10,7 @@ import { decodeZatcaQR } from '../lib/zatca.js';
 import { zatcaToPrefill } from '../lib/prefill.js';
 import { guessCategory } from '../lib/invoiceParser.js';
 import { formatMoney } from '../lib/format.js';
+import { ownerName } from '../services/family.js';
 import { QR_FORMATS } from '../services/scanner.js';
 import NotFound from './NotFound.jsx';
 import { getImages, getWarranty, saveWarranty } from '../db/warrantyRepo.js';
@@ -36,6 +37,7 @@ const EMPTY = {
   invoiceTime: '',
   notes: '',
   extras: [],
+  householdId: null,
 };
 
 const SOURCE_LABELS = {
@@ -324,6 +326,8 @@ export default function WarrantyForm() {
           <ExtrasEditor extras={form.extras ?? []} purchaseDate={form.purchaseDate} hijri={settings.showHijri} auto={autoFilled.has('extras')} onChange={(extras) => setForm((f) => ({ ...f, extras }))} />
         </Section>
 
+        {(settings.family || form.householdId) && <FamilyShare form={form} family={settings.family} onChange={(householdId) => setForm((f) => ({ ...f, householdId }))} />}
+
         <Section title="الصور">
           <ImagePicker
             images={images}
@@ -491,5 +495,30 @@ function ExtrasEditor({ extras, purchaseDate, hijri, auto, onChange }) {
         </button>
       </div>
     </div>
+  );
+}
+
+/** مشاركة الضمان مع العائلة (المالك بس يقدر يغيّرها) */
+function FamilyShare({ form, family, onChange }) {
+  const other = ownerName(form, family);
+  if (other) {
+    return (
+      <p className="card flex items-center gap-2 p-4 text-sm">
+        <span aria-hidden>🏠</span> مشترك مع العائلة · أضافه <strong dir="ltr">{other}</strong>
+      </p>
+    );
+  }
+  const on = Boolean(form.householdId);
+  return (
+    <label className="card flex cursor-pointer items-center justify-between gap-4 p-4">
+      <span>
+        <span className="block font-medium">🏠 شارك مع العائلة</span>
+        <span className="mt-0.5 block text-sm text-slate-500 dark:text-slate-400">
+          {family ? `يشوفه أهل «${family.name}» ويقدرون يعدّلونه وتوصلهم تنبيهاته` : 'طلعت من العائلة. الضمان بيرجع خاص.'}
+        </span>
+      </span>
+      <input type="checkbox" className="peer sr-only" checked={on} disabled={!family && !on} onChange={(e) => onChange(e.target.checked ? family?.id ?? null : null)} />
+      <span className="relative h-8 w-14 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-brand-600 after:absolute after:top-1 after:right-1 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:-translate-x-6 dark:bg-slate-700" />
+    </label>
   );
 }

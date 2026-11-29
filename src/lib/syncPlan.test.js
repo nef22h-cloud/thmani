@@ -45,7 +45,10 @@ test('المزامنة: الصور ما تتعدّل، والترتيب ضمان
 
 test('المزامنة: تحويل السجلات (بدون ids محلية، والربط بالـ syncId)', () => {
   const c = toRemote('claim', { id: 4, warrantyId: 9, syncId: 'c', issue: 'x', updatedAt: 'T' }, { warrantySyncId: 'w' });
-  assert.deepEqual(c, { kind: 'claim', sync_id: 'c', data: { syncId: 'c', issue: 'x', updatedAt: 'T', warrantySyncId: 'w' }, deleted: false, updated_at: 'T' });
+  assert.deepEqual(c, { kind: 'claim', sync_id: 'c', data: { syncId: 'c', issue: 'x', updatedAt: 'T', warrantySyncId: 'w' }, deleted: false, updated_at: 'T', household_id: null });
+  const w = toRemote('warranty', { id: 1, syncId: 'w', ownerId: 'o', householdId: 'h', productName: 'x', updatedAt: 'T' }, { householdId: 'h' });
+  assert.deepEqual(w.data, { syncId: 'w', productName: 'x', updatedAt: 'T' });
+  assert.equal(w.household_id, 'h');
   const i = toRemote('image', { id: 1, warrantyId: 9, syncId: 'i', kind: 'claim', claimSyncId: 'c', blob: { type: 'image/png' }, createdAt: 'C' }, { warrantySyncId: 'w' });
   assert.deepEqual(i.data, { kind: 'claim', claimSyncId: 'c', warrantySyncId: 'w', type: 'image/png', createdAt: 'C' });
 });

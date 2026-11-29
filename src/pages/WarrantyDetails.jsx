@@ -15,6 +15,7 @@ import { listClaimsFor } from '../db/claimRepo.js';
 import { isClaimOpen, sortClaims } from '../lib/claims.js';
 import ClaimItem from '../components/ClaimItem.jsx';
 import { shareOrDownload } from '../services/share.js';
+import { ownerName } from '../services/family.js';
 import { useSettings } from '../hooks/useSettings.jsx';
 import { categoryById, IMAGE_KINDS } from '../lib/constants.js';
 import { daysLabel, durationLabel, formatDate } from '../lib/dates.js';
@@ -112,7 +113,10 @@ export default function WarrantyDetails() {
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-bold">{w.productName}</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{cat.label}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {cat.label}
+                {w.householdId && <span className="ms-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">🏠 مشترك{ownerName(w, settings.family) ? ` · من ${ownerName(w, settings.family)}` : ''}</span>}
+              </p>
             </div>
             <StatusBadge status={status} />
           </div>

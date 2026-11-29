@@ -129,10 +129,11 @@ async function handler(req) {
     for (const s of subs ?? []) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
     let notified = 0;
     for (const [userId, userSubs] of byUser) {
-      const [{ data: recs }, { data: sentRows }] = await Promise.all([
-        admin.from('records').select('data').eq('user_id', userId).eq('kind', 'warranty').eq('deleted', false),
-        admin.from('push_sent').select('key').eq('user_id', userId),
-      ]);
+      // ضماناته + الضمانات المشتركة في عائلته (لو ميزة العائلة مفعّلة)
+      const { data: fam } = await admin.from('household_members').select('household_id').eq('user_id', userId).maybeSingle();
+      let recsQuery = admin.from('records').select('data').eq('kind', 'warranty').eq('deleted', false);
+      recsQuery = fam?.household_id ? recsQuery.or(`user_id.eq.${userId},household_id.eq.${fam.household_id}`) : recsQuery.eq('user_id', userId);
+      const [{ data: recs }, { data: sentRows }] = await Promise.all([recsQuery, admin.from('push_sent').select('key').eq('user_id', userId)]);
       const settings = userSubs.find((s) => s.settings && Object.keys(s.settings).length)?.settings ?? {};
       const due = dueReminders((recs ?? []).map((r) => r.data), settings, new Set((sentRows ?? []).map((r) => r.key)), today);
       for (const r of due) {

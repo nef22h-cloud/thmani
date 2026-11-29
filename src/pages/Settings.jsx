@@ -4,6 +4,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import BackupCard from '../components/BackupCard.jsx';
 import LockCard from '../components/LockCard.jsx';
 import AccountCard from '../components/AccountCard.jsx';
+import FamilyCard from '../components/FamilyCard.jsx';
 import ServerPushRow from '../components/ServerPushRow.jsx';
 import { disableServerPush, syncServerPushPrefs } from '../services/serverPush.js';
 import { BellIcon } from '../components/Icons.jsx';
@@ -42,6 +43,7 @@ export default function Settings() {
       <PageHeader title="الإعدادات" />
       <div className="space-y-4 px-4">
         <AccountCard />
+        <FamilyCard />
 
         <Card title="التنبيهات">
           <Toggle

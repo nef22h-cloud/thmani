@@ -10,22 +10,31 @@ const t = (iso) => (iso ? Date.parse(iso) || 0 : 0);
 
 /** سجل محلي → سطر في السحابة */
 export function toRemote(kind, rec, ctx = {}) {
+  const household_id = ctx.householdId ?? null;
   if (kind === 'warranty') {
-    const { id, ...data } = rec;
-    return { kind, sync_id: rec.syncId, data, deleted: false, updated_at: rec.updatedAt ?? rec.createdAt };
+    const { id, ownerId, householdId, ...data } = rec;
+    return { kind, sync_id: rec.syncId, data, deleted: false, updated_at: rec.updatedAt ?? rec.createdAt, household_id };
   }
   if (kind === 'claim') {
-    const { id, warrantyId, ...data } = rec;
-    return { kind, sync_id: rec.syncId, data: { ...data, warrantySyncId: ctx.warrantySyncId }, deleted: false, updated_at: rec.updatedAt ?? rec.createdAt };
+    const { id, warrantyId, ownerId, householdId, ...data } = rec;
+    return { kind, sync_id: rec.syncId, data: { ...data, warrantySyncId: ctx.warrantySyncId }, deleted: false, updated_at: rec.updatedAt ?? rec.createdAt, household_id };
   }
   if (kind === 'image') {
     // الصورة نفسها في التخزين؛ هنا بياناتها بس
     return {
       kind,
       sync_id: rec.syncId,
-      data: { kind: rec.kind, claimSyncId: rec.claimSyncId ?? null, warrantySyncId: ctx.warrantySyncId, type: rec.blob?.type || rec.type || 'image/jpeg', createdAt: rec.createdAt },
+      data: {
+        kind: rec.kind,
+        claimSyncId: rec.claimSyncId ?? null,
+        warrantySyncId: ctx.warrantySyncId,
+        type: rec.blob?.type || rec.type || 'image/jpeg',
+        createdAt: rec.createdAt,
+        ...(ctx.path ? { path: ctx.path } : {}),
+      },
       deleted: false,
       updated_at: rec.createdAt,
+      household_id,
     };
   }
   throw new Error(`unknown kind ${kind}`);

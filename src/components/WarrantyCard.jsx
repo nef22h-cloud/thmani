@@ -22,7 +22,10 @@ export default function WarrantyCard({ warranty: w, settings }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="truncate font-semibold">{w.productName}</h3>
+            <h3 className="truncate font-semibold">
+              {w.householdId && <span className="me-1" title="مشترك مع العائلة" aria-label="مشترك مع العائلة">🏠</span>}
+              {w.productName}
+            </h3>
             <StatusBadge status={status} />
           </div>
           <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">

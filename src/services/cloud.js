@@ -34,12 +34,12 @@ export async function getSession() {
   return data.session;
 }
 
-const APP_URL = new URL(import.meta.env.BASE_URL, location.origin).href;
+const appUrl = () => new URL(import.meta.env.BASE_URL, location.origin).href;
 
 /** حساب جديد. يرجع { session } لو دخل مباشرة، أو { needsConfirm: true } لو لازم يأكد الإيميل */
 export async function signUp(email, password, captchaToken) {
   const sb = await getCloud();
-  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${APP_URL}settings`, captchaToken } });
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${appUrl()}settings`, captchaToken } });
   if (error) throw friendly(error);
   // إيميل مسجّل من قبل: Supabase يرجع مستخدم بدون هويات
   if (data.user && !data.user.identities?.length) throw new Error('هذا الإيميل مسجّل من قبل. اختر "عندي حساب".');
@@ -56,7 +56,7 @@ export async function signIn(email, password, captchaToken) {
 /** رابط إعادة تعيين كلمة السر (يفتح التطبيق على صفحة كلمة سر جديدة) */
 export async function sendPasswordReset(email, captchaToken) {
   const sb = await getCloud();
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${APP_URL}settings`, captchaToken });
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${appUrl()}settings`, captchaToken });
   if (error) throw friendly(error);
 }
 
