@@ -40,3 +40,7 @@ select cron.schedule(
   );
   $$
 );
+
+-- صلاحيات حساب السيرفر (service_role) على الجداول اللي تستخدمها الدالة
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.push_config, public.push_sent, public.push_subscriptions, public.records to service_role;
