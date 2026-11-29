@@ -1,0 +1,28 @@
+# يزور مشروع Supabase كل يوم عشان ما يتوقف (المشاريع المجانية تتوقف بعد أسبوع بدون استخدام).
+# الطلب يقرأ من قاعدة البيانات عن طريق دالة reminders (يرجع المفتاح العام للإشعارات بس).
+name: إبقاء Supabase شغال
+
+on:
+  schedule:
+    - cron: '23 3 * * *' # كل يوم 3:23 UTC (6:23 الصبح بتوقيت السعودية)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: زيارة قاعدة البيانات
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              'https://dxadqbjafugjiwmmamoa.supabase.co/functions/v1/reminders?action=vapid' \
+              -H 'apikey: sb_publishable_cYU4egLmWqOjxKEscMgFCA_t-rZdtv6')
+            echo "HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::warning::المشروع ما رد. ممكن يكون متوقف: افتح لوحة Supabase واضغط Restore."
+          exit 1
