@@ -96,7 +96,9 @@ export async function onAuthChange(cb) {
 function friendly(error) {
   const m = String(error?.message ?? '');
   const e = new Error(
-    /invalid login credentials/i.test(m)
+    /sending .*email|error sending/i.test(m)
+      ? 'ما قدرنا نرسل الإيميل الحين (مشكلة في خدمة الإيميل). حاول بعد شوي.'
+      : /invalid login credentials/i.test(m)
       ? 'الإيميل أو كلمة السر غلط.'
       : /email not confirmed/i.test(m)
         ? 'لازم تأكد إيميلك أول: افتح الإيميل اللي وصلك واضغط الرابط.'
