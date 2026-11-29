@@ -201,10 +201,10 @@ export default function AccountCard() {
               aria-label="كلمة السر"
             />
           )}
-          {mode !== 'newPassword' && <Captcha key={captchaKey} onToken={setCaptcha} />}
+          {mode !== 'newPassword' && <Captcha key={captchaKey} onToken={setCaptcha} onUnavailable={() => setCaptchaDown(true)} />}
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           {info && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">{info}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={busy || (mode !== 'newPassword' && !email.includes('@')) || (mode !== 'forgot' && !password) || (captchaEnabled && mode !== 'newPassword' && !captcha)}>
+          <button type="submit" className="btn-primary w-full" disabled={busy || (mode !== 'newPassword' && !email.includes('@')) || (mode !== 'forgot' && !password) || (captchaEnabled && !captchaDown && mode !== 'newPassword' && !captcha)}>
             {busy ? 'لحظة…' : { signin: 'دخول', signup: 'سجّل حساب', forgot: 'أرسل رابط استرجاع', newPassword: 'حفظ كلمة السر' }[mode]}
           </button>
           {mode === 'signup' && (
@@ -280,13 +280,13 @@ function DeleteAccountDialog({ email, onCancel, onDeleted }) {
           <input type="checkbox" className="mt-0.5 size-5 accent-red-600" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
           <span>امسح بياناتي من هذا الجهاز بعد (لو ما اخترته، تبقى ضماناتك في الجوال بدون مزامنة)</span>
         </label>
-        <Captcha key={captchaKey} onToken={setCaptcha} />
+        <Captcha key={captchaKey} onToken={setCaptcha} onUnavailable={() => setCaptchaDown(true)} />
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="grid grid-cols-2 gap-3">
           <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
             إلغاء
           </button>
-          <button type="submit" className="btn bg-red-600 text-white" disabled={busy || !password || (captchaEnabled && !captcha)}>
+          <button type="submit" className="btn bg-red-600 text-white" disabled={busy || !password || (captchaEnabled && !captchaDown && !captcha)}>
             {busy ? 'نحذف…' : 'احذف حسابي'}
           </button>
         </div>

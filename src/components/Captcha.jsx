@@ -20,8 +20,11 @@ function loadScript() {
 
 export const captchaEnabled = Boolean(TURNSTILE_SITE_KEY);
 
-/** onToken(token|null). غيّر key عشان تعيد التحقق بعد كل محاولة (الرمز يُستخدم مرة وحدة) */
-export default function Captcha({ onToken }) {
+/**
+ * onToken(token|null). onUnavailable(): التحقق ما اشتغل (نت/حجب) — نخلي السيرفر يقرر بدل ما نقفل الزر.
+ * غيّر key عشان تعيد التحقق بعد كل محاولة (الرمز يُستخدم مرة وحدة)
+ */
+export default function Captcha({ onToken, onUnavailable }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!captchaEnabled) return;
@@ -35,13 +38,25 @@ export default function Captcha({ onToken }) {
           language: 'ar',
           theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
           size: 'flexible',
-          callback: (t) => onToken(t),
+          callback: (t) => {
+            clearTimeout(timer);
+            onToken(t);
+          },
           'expired-callback': () => onToken(null),
-          'error-callback': () => onToken(null),
+          'error-callback': () => {
+            onToken(null);
+            onUnavailable?.();
+          },
         });
       })
-      .catch(() => onToken(null));
+      .catch(() => {
+        onToken(null);
+        onUnavailable?.();
+      });
+    // لو ما طلع رمز خلال 20 ثانية نعتبره ما يشتغل
+    const timer = setTimeout(() => onUnavailable?.(), 20000);
     return () => {
+      clearTimeout(timer);
       cancelled = true;
       if (id != null) window.turnstile?.remove(id);
     };
