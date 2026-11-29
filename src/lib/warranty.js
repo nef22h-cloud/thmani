@@ -36,10 +36,14 @@ export function daysUntil(dateStr, now = getToday()) {
 export function getStatus(w, { expiringThresholdDays = 30, now = getToday() } = {}) {
   if (w.claimed) return STATUS.CLAIMED;
   const left = daysUntil(w.expiryDate, now);
-  if (left === null) return STATUS.EXPIRED;
-  if (left < 0) return STATUS.EXPIRED;
+  if (left === null || left < 0) return activeExtras(w, now).length ? STATUS.PARTIAL : STATUS.EXPIRED;
   if (left <= expiringThresholdDays) return STATUS.EXPIRING;
   return STATUS.ACTIVE;
+}
+
+/** الضمانات الإضافية (لقطع معيّنة) اللي ما انتهت */
+export function activeExtras(w, now = getToday()) {
+  return (w.extras ?? []).filter((e) => (daysUntil(e.expiryDate, now) ?? -1) >= 0);
 }
 
 /** نسبة المتبقي من الضمان (1 = جديد، 0 = انتهى) */
@@ -71,18 +75,33 @@ export function normalizeWarranty(input) {
     warrantyMonths: months,
     expiryDate: computeExpiryDate(input.purchaseDate, months),
     returnDeadline: computeReturnDeadline(input.purchaseDate, input.returnDays),
+    extras: normalizeExtras(input.extras, input.purchaseDate),
   };
+}
+
+/** ضمانات القطع: نشيل الفاضي ونحسب تاريخ انتهاء كل واحد */
+export function normalizeExtras(extras, purchaseDate) {
+  return (extras ?? [])
+    .map((e) => {
+      const name = String(e.name ?? '').trim();
+      const value = Number(e.value) || 0;
+      const unit = e.unit === 'months' ? 'months' : 'years';
+      const months = warrantyMonths(value, unit);
+      return { id: e.id || Math.random().toString(36).slice(2, 10), name, value, unit, months, expiryDate: computeExpiryDate(purchaseDate, months) };
+    })
+    .filter((e) => e.name && e.months > 0);
 }
 
 /** ترتيب حسب الأقرب انتهاءً: السارية أولاً، ثم المنتهية، ثم المستخدمة في مطالبة */
 export function sortByExpiry(list, opts) {
-  const rank = { expiring: 0, active: 0, expired: 1, claimed: 2 };
+  const rank = { expiring: 0, active: 0, partial: 0.5, expired: 1, claimed: 2 };
   return [...list].sort((a, b) => {
     const sa = getStatus(a, opts);
     const sb = getStatus(b, opts);
     if (rank[sa] !== rank[sb]) return rank[sa] - rank[sb];
-    const da = daysUntil(a.expiryDate) ?? Infinity;
-    const db = daysUntil(b.expiryDate) ?? Infinity;
+    const exp = (w, s) => (s === 'partial' ? Math.min(...activeExtras(w).map((e) => daysUntil(e.expiryDate))) : daysUntil(w.expiryDate));
+    const da = exp(a, sa) ?? Infinity;
+    const db = exp(b, sb) ?? Infinity;
     // المنتهية: الأحدث انتهاءً أولاً
     return sa === 'expired' ? db - da : da - db;
   });
@@ -95,7 +114,7 @@ export function summarize(list, opts) {
   let totalValue = 0;
   for (const w of list) {
     const s = getStatus(w, opts);
-    if (s === STATUS.ACTIVE || s === STATUS.EXPIRING) {
+    if (s === STATUS.ACTIVE || s === STATUS.EXPIRING || s === STATUS.PARTIAL) {
       active++;
       totalValue += Number(w.price) || 0;
     }

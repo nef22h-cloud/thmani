@@ -4,10 +4,11 @@ import { db } from '../db/db.js';
 import { useSettings } from '../hooks/useSettings.jsx';
 import { BackupError } from '../lib/backup.js';
 import { formatDate } from '../lib/dates.js';
-import { createBackupFile, markBackupDone, readBackupFile, restoreBackup, saveBackupFile } from '../services/backup.js';
+import { createBackupFile, exportWarrantiesCsv, markBackupDone, PasswordNeeded, readBackupFile, restoreBackup, saveBackupFile } from '../services/backup.js';
+import { WrongPasswordError } from '../lib/backupCrypto.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import Toast from './Toast.jsx';
-import { DownloadIcon, UploadIcon } from './Icons.jsx';
+import { DownloadIcon, FileIcon, LockIcon, UploadIcon } from './Icons.jsx';
 
 export default function BackupCard() {
   const { settings } = useSettings();
@@ -17,6 +18,10 @@ export default function BackupCard() {
   const [pending, setPending] = useState(null); // { data, summary } نسخة مختارة تنتظر التأكيد
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [toast, setToast] = useState(null);
+  const [protect, setProtect] = useState(false);
+  const [pw, setPw] = useState({ a: '', b: '' });
+  const [pwError, setPwError] = useState(null);
+  const [askPw, setAskPw] = useState(null); // ملف مشفّر ينتظر كلمة السر
 
   const flash = (message, tone = 'info') => {
     setToast({ message, tone });
@@ -24,13 +29,18 @@ export default function BackupCard() {
   };
 
   async function onExport() {
+    if (protect) {
+      if (pw.a.length < 6) return setPwError('كلمة السر لازم تكون 6 حروف أو أكثر');
+      if (pw.a !== pw.b) return setPwError('كلمتين السر مو متطابقتين');
+    }
+    setPwError(null);
     setBusy('export');
     try {
-      const { file, summary } = await createBackupFile();
+      const { file, summary } = await createBackupFile({ password: protect ? pw.a : undefined });
       const how = await saveBackupFile(file);
       if (how === 'cancelled') return;
       await markBackupDone();
-      flash(`تم حفظ نسخة فيها ${countLabel(summary.warranties, 'ضمان')} و${countLabel(summary.images, 'صورة')}`);
+      flash(`تم حفظ نسخة${protect ? ' مشفّرة' : ''} فيها ${countLabel(summary.warranties, 'ضمان')} و${countLabel(summary.images, 'صورة')}`);
     } catch (err) {
       console.error(err);
       flash('ما قدرنا نجهّز النسخة. حاول مرة ثانية.', 'error');
@@ -43,10 +53,26 @@ export default function BackupCard() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    await openFile(file);
+  }
+
+  async function openFile(file, password) {
     try {
-      setPending(await readBackupFile(file));
+      setPending(await readBackupFile(file, password));
+      setAskPw(null);
     } catch (err) {
+      if (err instanceof PasswordNeeded) return setAskPw({ file, error: null });
+      if (err instanceof WrongPasswordError) return setAskPw({ file, error: 'كلمة السر غلط' });
       flash(err instanceof BackupError ? err.message : 'ما قدرنا نقرأ الملف.', 'error');
+    }
+  }
+
+  async function onCsv() {
+    try {
+      await exportWarrantiesCsv(settings);
+    } catch (err) {
+      console.error(err);
+      flash('ما قدرنا نجهّز الجدول.', 'error');
     }
   }
 
@@ -89,6 +115,25 @@ export default function BackupCard() {
             : 'لا توجد بيانات للنسخ للحين'}
       </div>
 
+      {hasData && (
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-center gap-3 text-sm">
+            <input type="checkbox" className="size-5 accent-brand-700" checked={protect} onChange={(e) => setProtect(e.target.checked)} />
+            <span className="flex items-center gap-1.5">
+              <LockIcon className="size-4" /> احمِ النسخة بكلمة سر (تشفير)
+            </span>
+          </label>
+          {protect && (
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+              <input type="password" className="input" placeholder="كلمة السر (6 حروف أو أكثر)" value={pw.a} onChange={(e) => setPw((p) => ({ ...p, a: e.target.value }))} autoComplete="new-password" />
+              <input type="password" className="input" placeholder="أعد كتابة كلمة السر" value={pw.b} onChange={(e) => setPw((p) => ({ ...p, b: e.target.value }))} autoComplete="new-password" />
+              <p className="text-xs text-amber-700 dark:text-amber-300">لو نسيت كلمة السر ما فيه أي طريقة تفتح النسخة. احفظها في مكان آمن.</p>
+              {pwError && <p className="text-sm text-red-600 dark:text-red-400">{pwError}</p>}
+            </div>
+          )}
+        </div>
+      )}
+
       <button className="btn-primary w-full" onClick={onExport} disabled={!hasData || busy}>
         <DownloadIcon className="size-5" />
         {busy === 'export' ? 'نجهّز النسخة…' : 'خذ نسخة احتياطية'}
@@ -104,6 +149,13 @@ export default function BackupCard() {
         {busy === 'import' ? 'نسترجع…' : 'استرجع من نسخة'}
       </button>
       <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFile} />
+
+      <button className="btn-secondary w-full" onClick={onCsv} disabled={!hasData || !!busy}>
+        <FileIcon className="size-5" />
+        صدّر جدول Excel
+      </button>
+
+      {askPw && <PasswordDialog error={askPw.error} onSubmit={(p) => openFile(askPw.file, p)} onCancel={() => setAskPw(null)} />}
 
       {pending && !confirmReplace && (
         <RestoreDialog
@@ -178,4 +230,36 @@ export function countLabel(n, word) {
   if (n === 2) return forms[1];
   if (n <= 10) return `${n} ${forms[2]}`;
   return `${n} ${word}`;
+}
+
+function PasswordDialog({ error, onSubmit, onCancel }) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={onCancel} role="dialog" aria-modal="true">
+      <form
+        className="card w-full max-w-sm space-y-4 p-5"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          await onSubmit(value);
+          setBusy(false);
+        }}
+        style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <h2 className="text-lg font-bold">النسخة محمية بكلمة سر</h2>
+        <input type="password" className="input" value={value} onChange={(e) => setValue(e.target.value)} placeholder="كلمة السر" autoFocus autoComplete="current-password" />
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            إلغاء
+          </button>
+          <button type="submit" className="btn-primary" disabled={!value || busy}>
+            {busy ? 'نفتح…' : 'افتح'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
 }

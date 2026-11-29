@@ -27,6 +27,7 @@ export function ocrToPrefill(r) {
     warrantyValue: r.warranty?.value,
     warrantyUnit: r.warranty?.unit,
     returnDays: r.returnDays,
+    extras: r.extras?.length ? r.extras : null,
     notes: r.model ? `الموديل: ${r.model}` : null,
   });
 }

@@ -9,11 +9,11 @@ import ImageViewer from './ImageViewer.jsx';
  * اختيار الصور لكل نوع (فاتورة / بطاقة ضمان / منتج).
  * images: [{ key, kind, blob, id? }]  (id موجود = صورة محفوظة مسبقاً)
  */
-export default function ImagePicker({ images, onAdd, onRemove }) {
+export default function ImagePicker({ images, onAdd, onRemove, kinds = IMAGE_KINDS }) {
   const [viewing, setViewing] = useState(null);
   return (
     <div className="space-y-4">
-      {IMAGE_KINDS.map((kind) => (
+      {kinds.map((kind) => (
         <KindRow
           key={kind.id}
           kind={kind}

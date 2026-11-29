@@ -19,7 +19,7 @@ import { useSettings } from '../hooks/useSettings.jsx';
 import { categoryById, IMAGE_KINDS } from '../lib/constants.js';
 import { daysLabel, durationLabel, formatDate } from '../lib/dates.js';
 import { formatMoney } from '../lib/format.js';
-import { daysUntil, getStatus, remainingRatio, urgencyLevel } from '../lib/warranty.js';
+import { activeExtras, daysUntil, getStatus, remainingRatio, urgencyLevel } from '../lib/warranty.js';
 
 export default function WarrantyDetails() {
   const { id } = useParams();
@@ -116,6 +116,11 @@ export default function WarrantyDetails() {
             </div>
             <StatusBadge status={status} />
           </div>
+          {status === 'partial' && (
+            <p className="mt-4 rounded-xl bg-teal-50 px-4 py-3 text-sm text-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
+              ضمان الجهاز انتهى، بس {activeExtras(w).map((e) => `ضمان ${e.name} ${remainingText(daysUntil(e.expiryDate))}`).join('، ')}
+            </p>
+          )}
           {status !== 'claimed' && (
             <div className="mt-5">
               <div className="mb-2 flex items-baseline justify-between">
@@ -149,6 +154,10 @@ export default function WarrantyDetails() {
           <Row label="مدة الضمان" value={durationLabel(w.warrantyMonths)} />
           <Row label="ينتهي الضمان" value={formatDate(w.expiryDate, { hijri })} />
           <Row label="مدة الاسترجاع" value={w.returnDays ? `${daysLabel(w.returnDays)} (حتى ${formatDate(w.returnDeadline)})` : 'لا يوجد'} />
+          {(w.extras ?? []).map((e) => {
+            const d = daysUntil(e.expiryDate);
+            return <Row key={e.id} label={`ضمان ${e.name}`} value={`${durationLabel(e.months)} · ${d < 0 ? 'انتهى' : remainingText(d)} (${formatDate(e.expiryDate, { hijri })})`} />;
+          })}
           <Row label="الرقم التسلسلي" value={w.serialNumber} ltr />
           {w.barcode && <Row label="الباركود" value={w.barcode} ltr />}
           {w.vatNumber && <Row label="الرقم الضريبي" value={w.vatNumber} ltr />}
@@ -171,7 +180,7 @@ export default function WarrantyDetails() {
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {claims.map((c) => (
-                <ClaimItem key={c.id} claim={c} hijri={hijri} />
+                <ClaimItem key={c.id} claim={c} hijri={hijri} photos={images.filter((i) => i.claimSyncId === c.syncId).length} />
               ))}
             </div>
           )}
@@ -191,7 +200,7 @@ export default function WarrantyDetails() {
 
         <section className="card p-4">
           <h3 className="mb-3 font-bold">الصور</h3>
-          {images.length === 0 ? (
+          {images.filter((i) => i.kind !== 'claim').length === 0 ? (
             <p className="text-sm text-slate-500">
               ما فيه صور. <Link to={`/w/${w.id}/edit`} className="font-medium text-brand-700 dark:text-brand-400">أضف صورة الفاتورة</Link>
             </p>

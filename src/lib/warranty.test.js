@@ -62,3 +62,24 @@ test('صياغة الأيام والمدد', () => {
   assert.equal(durationLabel(24), 'سنتين');
   assert.equal(durationLabel(6), '6 شهور');
 });
+
+test('ضمانات القطع: الحالة الجزئية والتنبيهات', async () => {
+  const { normalizeWarranty, getStatus, activeExtras, summarize } = await import('./warranty.js');
+  const { dueReminders } = await import('./reminders.js');
+  const { parseDate } = await import('./dates.js');
+  const w = normalizeWarranty({
+    id: 1, productName: 'مكيف', storeName: 'المتجر', purchaseDate: '2024-01-01', warrantyValue: 2, warrantyUnit: 'years', returnDays: 0,
+    extras: [{ name: ' الكمبروسر ', value: 10, unit: 'years' }, { name: '', value: 5, unit: 'years' }, { name: 'الريموت', value: 0 }],
+  });
+  assert.equal(w.extras.length, 1);
+  assert.equal(w.extras[0].name, 'الكمبروسر');
+  assert.equal(w.extras[0].expiryDate, '2033-12-31');
+  const now = parseDate('2026-11-26');
+  assert.equal(getStatus(w, { now }), 'partial');
+  assert.equal(activeExtras(w, now).length, 1);
+  assert.equal(summarize([w], { now }).active, 1);
+  // تنبيه قبل انتهاء ضمان القطعة
+  const r = dueReminders([w], { warrantyReminderDays: [30], returnReminderDays: [] }, [], parseDate('2033-12-20'));
+  assert.equal(r.length, 1);
+  assert.match(r[0].title, /ضمان الكمبروسر في مكيف ينتهي بعد/);
+});

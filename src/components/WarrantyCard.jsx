@@ -4,7 +4,7 @@ import StatusBadge from './StatusBadge.jsx';
 import { categoryById } from '../lib/constants.js';
 import { daysLabel } from '../lib/dates.js';
 import { formatMoney } from '../lib/format.js';
-import { daysUntil, getStatus, remainingRatio, urgencyLevel } from '../lib/warranty.js';
+import { activeExtras, daysUntil, getStatus, remainingRatio, urgencyLevel } from '../lib/warranty.js';
 
 export default function WarrantyCard({ warranty: w, settings }) {
   const status = getStatus(w, settings);
@@ -12,6 +12,7 @@ export default function WarrantyCard({ warranty: w, settings }) {
   const level = urgencyLevel(left, settings.expiringThresholdDays);
   const cat = categoryById(w.category);
   const returnLeft = daysUntil(w.returnDeadline);
+  const extras = activeExtras(w);
 
   return (
     <Link to={`/w/${w.id}`} className="card block p-4 transition active:scale-[0.99]">
@@ -46,6 +47,11 @@ export default function WarrantyCard({ warranty: w, settings }) {
           </div>
         </div>
       )}
+      {extras.length > 0 && status !== 'claimed' && (
+        <p className="mt-2 truncate text-xs text-teal-700 dark:text-teal-300">
+          🛡️ {extras.map((e) => `${e.name}: ${remainingText(daysUntil(e.expiryDate))}`).join(' · ')}
+        </p>
+      )}
     </Link>
   );
 }
@@ -54,5 +60,10 @@ export function remainingText(left) {
   if (left === null) return 'بدون ضمان';
   if (left < 0) return `انتهى قبل ${daysLabel(left)}`;
   if (left === 0) return 'ينتهي اليوم';
+  // المدد الطويلة (ضمان قطع 10 سنين) بالسنين أوضح من آلاف الأيام
+  if (left >= 730) {
+    const y = Math.floor(left / 365.25);
+    return `باقي ${y === 2 ? 'سنتين' : y <= 10 ? `${y} سنوات` : `${y} سنة`}${left - y * 365.25 >= 30 ? ' وأكثر' : ''}`;
+  }
   return `باقي ${daysLabel(left)}`;
 }

@@ -16,13 +16,14 @@ export function ClaimStatusChip({ status }) {
 }
 
 /** سطر مطالبة. product = اسم المنتج (يظهر في صفحة كل المطالبات) */
-export default function ClaimItem({ claim, product, hijri }) {
+export default function ClaimItem({ claim, product, hijri, photos = 0 }) {
   const outcome = claimOutcomeById(claim.outcome);
   const days = claimDurationDays(claim, toISODate(today()));
   const meta = [
     formatDate(claim.date, { hijri }),
     isClaimOpen(claim) ? (days ? `مفتوحة من ${daysLabel(days)}` : 'مفتوحة اليوم') : outcome?.label,
     claim.cost ? formatMoney(claim.cost) : null,
+    photos ? `📷 ${photos}` : null,
   ].filter(Boolean);
   return (
     <Link to={`/claims/${claim.id}`} className="block px-4 py-3 active:bg-slate-50 dark:active:bg-slate-800/50">

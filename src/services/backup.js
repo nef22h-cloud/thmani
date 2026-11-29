@@ -3,18 +3,21 @@
 import { db, uuid } from '../db/db.js';
 import { loadSettings, updateSettings } from '../db/settingsRepo.js';
 import { shareOrDownload } from './share.js';
+import { decryptBackup, encryptBackupText, isEncryptedBackup } from '../lib/backupCrypto.js';
+import { warrantiesToCsv } from '../lib/exportCsv.js';
 import { backupFileName, buildBackup, mergeSettings, parseBackup, planMerge, summarizeBackup } from '../lib/backup.js';
 
 const now = () => new Date().toISOString();
 
 /** يجهّز ملف النسخة. يرجع { file, summary } */
-export async function createBackupFile() {
+export async function createBackupFile({ password } = {}) {
   const [warranties, images, claims, settings] = await Promise.all([db.warranties.toArray(), db.images.toArray(), db.claims.toArray(), loadSettings()]);
   const encoded = await Promise.all(
     images.map(async (img) => ({
       syncId: img.syncId,
       warrantyId: img.warrantyId,
       kind: img.kind,
+      ...(img.claimSyncId ? { claimSyncId: img.claimSyncId } : {}),
       createdAt: img.createdAt,
       type: img.blob?.type || 'image/jpeg',
       data: img.blob ? await blobToBase64(img.blob) : '',
@@ -22,7 +25,10 @@ export async function createBackupFile() {
   );
   const backup = buildBackup({ warranties, images: encoded.filter((i) => i.data), claims, settings });
   const name = backupFileName();
-  const file = new File([JSON.stringify(backup)], name, { type: 'application/json' });
+  const text = JSON.stringify(backup);
+  // بكلمة سر: الملف كله مشفّر (حتى الصور والأسماء)
+  const content = password ? await encryptBackupText(text, password) : text;
+  const file = new File([content], name, { type: 'application/json' });
   return { file, summary: summarizeBackup(backup) };
 }
 
@@ -34,9 +40,22 @@ export async function markBackupDone() {
 }
 
 /** يقرأ ملف ويتحقق منه. يرجع { data, summary } أو يرمي BackupError */
-export async function readBackupFile(file) {
-  const data = parseBackup(await file.text());
-  return { data, summary: summarizeBackup(data) };
+export class PasswordNeeded extends Error {}
+
+export async function readBackupFile(file, password) {
+  let text = await file.text();
+  let obj = null;
+  try {
+    obj = JSON.parse(text);
+  } catch {
+    /* parseBackup يطلع رسالة واضحة */
+  }
+  if (isEncryptedBackup(obj)) {
+    if (!password) throw new PasswordNeeded();
+    text = await decryptBackup(obj, password); // يرمي WrongPasswordError
+  }
+  const data = parseBackup(text);
+  return { data, summary: summarizeBackup(data), encrypted: isEncryptedBackup(obj) };
 }
 
 /**
@@ -71,7 +90,14 @@ export async function restoreBackup(data, mode = 'merge') {
     for (const img of images) {
       const warrantyId = idBySync.get(img.warrantySyncId);
       if (!warrantyId || haveImages.has(img.syncId)) continue;
-      await db.images.add({ warrantyId, kind: img.kind, blob: img.blob, syncId: img.syncId || uuid(), createdAt: img.createdAt ?? now() });
+      await db.images.add({
+        warrantyId,
+        kind: img.kind,
+        ...(img.claimSyncId ? { claimSyncId: img.claimSyncId } : {}),
+        blob: img.blob,
+        syncId: img.syncId || uuid(),
+        createdAt: img.createdAt ?? now(),
+      });
       addedImages++;
     }
     // المطالبات: نفس منطق الضمانات (الجديد ينضاف، والأحدث يحدّث)
@@ -108,4 +134,16 @@ function base64ToBlob(b64, type = 'image/jpeg') {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type });
+}
+
+/** جدول كل الضمانات (يفتح في Excel / Numbers) */
+export async function exportWarrantiesCsv(settings) {
+  const [warranties, claims] = await Promise.all([db.warranties.toArray(), db.claims.toArray()]);
+  const csv = warrantiesToCsv(warranties.sort((a, b) => (b.purchaseDate ?? '').localeCompare(a.purchaseDate ?? '')), {
+    claims,
+    expiringThresholdDays: settings.expiringThresholdDays,
+  });
+  const date = new Date().toISOString().slice(0, 10);
+  const file = new File([csv], `ضماناتي ${date}.csv`, { type: 'text/csv' });
+  return shareOrDownload(file, { title: 'جدول الضمانات', downloadName: `damani-warranties-${date}.csv` });
 }

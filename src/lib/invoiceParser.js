@@ -311,16 +311,36 @@ function parseDuration(v) {
   return null;
 }
 
+const PART_RE = /(الكمبروسر|الكومبروسر|الضاغط|compressor|الموتور|المحرك|motor|البطارية|battery|الشاشة|البانل|panel|قطع الغيار)/i;
+
 /** مدة الضمان → { value, unit }. نفحص كل سطر فيه "ضمان" (والسطر اللي بعده لأن الجملة أحياناً تنقسم) */
 export function pickWarranty(text) {
   const ls = lines(text);
+  let partOnly = null;
   for (let i = 0; i < ls.length; i++) {
     if (!/ضمان|warranty|guarantee/i.test(ls[i])) continue;
     const after = ls[i].replace(/^.*?(ضمان|warranty|guarantee)/i, '');
     const d = parseDuration(after) ?? parseDuration(`${after} ${ls[i + 1] ?? ''}`);
-    if (d) return d;
+    if (!d) continue;
+    // سطر ضمان قطعة (الكمبروسر...) ما يمثّل ضمان الجهاز إلا لو ما فيه غيره
+    if (PART_RE.test(after.split(/\d/)[0])) partOnly ??= d;
+    else return d;
   }
-  return null;
+  return partOnly && !pickExtras(text).length ? partOnly : null;
+}
+
+/** ضمانات القطع: "ضمان الكمبروسر 10 سنوات" → [{ name, value, unit }] */
+export function pickExtras(text) {
+  const out = [];
+  for (const line of lines(text)) {
+    const m = line.match(/(?:ضمان|warranty)\s*(?:على\s*)?(\S+(?:\s+\S+)?)/i);
+    if (!m) continue;
+    const part = m[1].match(PART_RE)?.[0];
+    if (!part) continue;
+    const d = parseDuration(line.slice(m.index + m[0].length - m[1].length + part.length));
+    if (d && !out.some((e) => e.name === part)) out.push({ name: part, ...d });
+  }
+  return out;
 }
 
 /** مدة الاسترجاع بالأيام */
@@ -390,6 +410,7 @@ export function parseInvoiceText(text, todayISO) {
     category: guessCategory(productName, text),
     serialNumber: pickSerial(text),
     warranty: pickWarranty(text),
+    extras: pickExtras(text),
     returnDays: pickReturnDays(text),
     barcode: pickBarcode(text),
   };

@@ -15,6 +15,7 @@ export const STATUS = {
   ACTIVE: 'active',
   EXPIRING: 'expiring',
   EXPIRED: 'expired',
+  PARTIAL: 'partial',
   CLAIMED: 'claimed',
 };
 
@@ -22,8 +23,12 @@ export const STATUS_LABELS = {
   active: 'ساري',
   expiring: 'قرب ينتهي',
   expired: 'منتهي',
+  partial: 'ضمان جزئي ساري',
   claimed: 'تم استخدامه في مطالبة',
 };
+
+/** قطع شائع يكون لها ضمان أطول من الجهاز */
+export const EXTRA_PARTS = ['الكمبروسر', 'الموتور', 'البطارية', 'الشاشة', 'قطع الغيار'];
 
 export const IMAGE_KINDS = [
   { id: 'invoice', label: 'الفاتورة' },

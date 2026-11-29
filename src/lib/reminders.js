@@ -20,10 +20,11 @@ export function dueReminders(warranties, settings, sentIds, now) {
 
     pick(w, 'warranty', w.expiryDate, settings.warrantyReminderDays);
     if (w.returnDeadline) pick(w, 'return', w.returnDeadline, settings.returnReminderDays);
+    for (const e of w.extras ?? []) pick(w, `extra-${e.id}`, e.expiryDate, settings.warrantyReminderDays, e);
   }
   return out;
 
-  function pick(w, type, dateStr, thresholds) {
+  function pick(w, type, dateStr, thresholds, extra) {
     const left = daysUntil(dateStr, now);
     if (left === null || left < 0) return;
     const hit = [...(thresholds || [])]
@@ -43,14 +44,20 @@ export function dueReminders(warranties, settings, sentIds, now) {
       warrantyId: w.id,
       type,
       daysLeft: left,
-      ...buildMessage(w, type, left),
+      ...buildMessage(w, extra ? 'extra' : type, left, extra),
     });
   }
 }
 
-export function buildMessage(w, type, left) {
+export function buildMessage(w, type, left, extra) {
   const name = w.productName || 'المنتج';
   const when = left === 0 ? 'ينتهي اليوم' : `ينتهي بعد ${daysLabel(left)}`;
+  if (type === 'extra') {
+    return {
+      title: `ضمان ${extra.name} في ${name} ${when}`,
+      body: `ضمان ${extra.name} في ${name} ${when}. لو فيه أي مشكلة فيه راجع ${w.storeName || 'المتجر'} أو الوكيل الحين.`,
+    };
+  }
   if (type === 'return') {
     const whenR = left === 0 ? 'آخر يوم اليوم' : `باقي ${daysLabel(left)}`;
     return {

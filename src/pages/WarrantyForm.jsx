@@ -14,7 +14,7 @@ import { QR_FORMATS } from '../services/scanner.js';
 import NotFound from './NotFound.jsx';
 import { getImages, getWarranty, saveWarranty } from '../db/warrantyRepo.js';
 import { useSettings } from '../hooks/useSettings.jsx';
-import { CATEGORIES } from '../lib/constants.js';
+import { CATEGORIES, EXTRA_PARTS } from '../lib/constants.js';
 import { formatDate, toISODate, today } from '../lib/dates.js';
 import { computeExpiryDate, computeReturnDeadline, warrantyMonths } from '../lib/warranty.js';
 
@@ -35,6 +35,7 @@ const EMPTY = {
   vatAmount: null,
   invoiceTime: '',
   notes: '',
+  extras: [],
 };
 
 const SOURCE_LABELS = {
@@ -98,7 +99,7 @@ export default function WarrantyForm() {
       if (!w) {
         setMissing(true);
       } else {
-        setForm({ ...EMPTY, ...w, price: w.price ?? '' });
+        setForm({ ...EMPTY, ...w, price: w.price ?? '', extras: w.extras ?? [] });
         const imgs = await getImages(id);
         setImages(imgs.map((i) => ({ ...i, key: `db-${i.id}` })));
       }
@@ -320,6 +321,7 @@ export default function WarrantyForm() {
               آخر يوم للاسترجاع: <strong>{formatDate(returnDeadline, { hijri: settings.showHijri })}</strong>
             </p>
           )}
+          <ExtrasEditor extras={form.extras ?? []} purchaseDate={form.purchaseDate} hijri={settings.showHijri} auto={autoFilled.has('extras')} onChange={(extras) => setForm((f) => ({ ...f, extras }))} />
         </Section>
 
         <Section title="الصور">
@@ -440,5 +442,54 @@ function Field({ label, error, hint, group, auto, children }) {
       {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
       {error && <span className="mt-1 block text-sm text-red-600 dark:text-red-400">{error}</span>}
     </Tag>
+  );
+}
+
+/** ضمانات إضافية لقطع معيّنة (مثل الكمبروسر 10 سنوات) */
+function ExtrasEditor({ extras, purchaseDate, hijri, auto, onChange }) {
+  const update = (i, patch) => onChange(extras.map((e, j) => (j === i ? { ...e, ...patch } : e)));
+  const add = (name = '') => onChange([...extras, { id: Math.random().toString(36).slice(2, 10), name, value: name ? 5 : '', unit: 'years' }]);
+  const used = new Set(extras.map((e) => e.name));
+  return (
+    <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+      <div>
+        <p className="label flex items-center gap-2">
+          ضمانات إضافية لقطع معيّنة
+          {auto && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">تلقائي</span>}
+        </p>
+        <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">مثل ضمان الكمبروسر في المكيف والثلاجة، أو الموتور في الغسالة. لكل واحد تنبيه خاص.</p>
+      </div>
+      {extras.map((e, i) => {
+        const exp = computeExpiryDate(purchaseDate, warrantyMonths(e.value, e.unit));
+        return (
+          <div key={e.id ?? i} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+            <div className="flex gap-2">
+              <input className="input flex-1" value={e.name} onChange={(ev) => update(i, { name: ev.target.value })} placeholder="اسم القطعة" aria-label="اسم القطعة" />
+              <button type="button" onClick={() => onChange(extras.filter((_, j) => j !== i))} className="flex size-12 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700" aria-label="حذف">
+                <XIcon className="size-5" />
+              </button>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <input type="number" inputMode="numeric" min="1" className="input num" value={e.value} onChange={(ev) => update(i, { value: ev.target.value })} placeholder="المدة" aria-label="المدة" />
+              <select className="input" value={e.unit} onChange={(ev) => update(i, { unit: ev.target.value })} aria-label="الوحدة">
+                <option value="years">سنين</option>
+                <option value="months">شهور</option>
+              </select>
+            </div>
+            {exp && e.name && <p className="mt-2 text-xs text-teal-700 dark:text-teal-300">ينتهي ضمان {e.name} في {formatDate(exp, { hijri })}</p>}
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap gap-2">
+        {EXTRA_PARTS.filter((n) => !used.has(n)).slice(0, 4).map((n) => (
+          <button key={n} type="button" onClick={() => add(n)} className="min-h-9 rounded-full px-3 text-sm ring-1 ring-slate-300 dark:ring-slate-700">
+            + {n}
+          </button>
+        ))}
+        <button type="button" onClick={() => add()} className="min-h-9 rounded-full px-3 text-sm font-medium text-brand-700 ring-1 ring-brand-600/40 dark:text-brand-400">
+          + قطعة ثانية
+        </button>
+      </div>
+    </div>
   );
 }

@@ -5,7 +5,11 @@ import PageHeader from '../components/PageHeader.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { TrashIcon } from '../components/Icons.jsx';
 import NotFound from './NotFound.jsx';
-import { deleteClaim, getClaim, saveClaim } from '../db/claimRepo.js';
+import { deleteClaim, getClaim, getClaimImages, saveClaim } from '../db/claimRepo.js';
+import ImagePicker from '../components/ImagePicker.jsx';
+
+const CLAIM_KINDS = [{ id: 'claim', label: 'صور العطل أو إيصال الصيانة' }];
+let tempKey = 0;
 import { getWarranty } from '../db/warrantyRepo.js';
 import { CLAIM_OUTCOMES, CLAIM_STATUS, outcomeEndsWarranty, validateClaim, normalizeClaim } from '../lib/claims.js';
 import { toISODate, today } from '../lib/dates.js';
@@ -32,6 +36,14 @@ export default function ClaimForm() {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [images, setImages] = useState(null); // [{ key, kind, blob, id? }]
+  const [removedIds, setRemovedIds] = useState([]);
+
+  useEffect(() => {
+    if (images) return;
+    if (!isEdit) return setImages([]);
+    if (claim) getClaimImages(claim).then((list) => setImages(list.map((i) => ({ ...i, key: `db-${i.id}` }))));
+  }, [claim, isEdit, images]);
 
   // تعبئة النموذج أول ما توصل البيانات
   useEffect(() => {
@@ -61,7 +73,10 @@ export default function ClaimForm() {
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await saveClaim(data, { markWarrantyUsed: usedValue });
+      await saveClaim(data, {
+        markWarrantyUsed: usedValue,
+        images: { added: (images ?? []).filter((i) => !i.id).map(({ blob }) => ({ blob })), removedIds },
+      });
       navigate(`/w/${warranty.id}`, { replace: true });
     } finally {
       setSaving(false);
@@ -178,6 +193,18 @@ export default function ClaimForm() {
             <input type="checkbox" className="peer sr-only" checked={usedValue} onChange={(e) => setMarkUsed(e.target.checked)} />
             <span className="relative h-8 w-14 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-brand-600 after:absolute after:top-1 after:right-1 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:-translate-x-6 dark:bg-slate-700" />
           </label>
+        </section>
+
+        <section className="card p-4">
+          <ImagePicker
+            kinds={CLAIM_KINDS}
+            images={images ?? []}
+            onAdd={(kind, blob) => setImages((list) => [...(list ?? []), { key: `new-${++tempKey}`, kind, blob }])}
+            onRemove={(img) => {
+              setImages((list) => list.filter((i) => i.key !== img.key));
+              if (img.id) setRemovedIds((ids) => [...ids, img.id]);
+            }}
+          />
         </section>
 
         <section className="card p-4">

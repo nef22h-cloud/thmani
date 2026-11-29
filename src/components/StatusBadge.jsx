@@ -4,6 +4,7 @@ const STYLES = {
   active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
   expiring: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
   expired: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300',
+  partial: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
   claimed: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
 };
 

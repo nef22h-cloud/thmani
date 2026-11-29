@@ -21,7 +21,7 @@ const C = {
   muted: '#64748b',
   line: '#e2e8f0',
   soft: '#f8fafc',
-  status: { active: '#059669', expiring: '#d97706', expired: '#dc2626', claimed: '#0284c7' },
+  status: { active: '#059669', expiring: '#d97706', expired: '#dc2626', partial: '#0d9488', claimed: '#0284c7' },
 };
 
 /**
@@ -47,6 +47,7 @@ export async function createWarrantyPdf({ warranty: w, images = [], claims = [],
   doc.row('مدة الضمان', durationLabel(w.warrantyMonths));
   doc.row('ينتهي الضمان', dateText(w.expiryDate, hijri));
   doc.row('مدة الاسترجاع', w.returnDays ? `${daysLabel(w.returnDays)} (حتى ${formatDate(w.returnDeadline)})` : 'لا يوجد');
+  for (const e of w.extras ?? []) doc.row(`ضمان ${e.name}`, `${durationLabel(e.months)} (حتى ${formatDate(e.expiryDate)})`);
   doc.row('الرقم التسلسلي', w.serialNumber);
   doc.row('الباركود', w.barcode);
 
@@ -62,8 +63,8 @@ export async function createWarrantyPdf({ warranty: w, images = [], claims = [],
   // صفحة لكل صورة (الفاتورة أولاً)
   const order = Object.fromEntries(IMAGE_KINDS.map((k, i) => [k.id, i]));
   for (const img of [...images].sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9))) {
-    const label = IMAGE_KINDS.find((k) => k.id === img.kind)?.label ?? 'صورة';
-    await doc.imagePage(`صورة ${label}`, img.blob);
+    const label = img.kind === 'claim' ? 'من المطالبة' : IMAGE_KINDS.find((k) => k.id === img.kind)?.label ?? '';
+    await doc.imagePage(`صورة ${label}`.trim(), img.blob);
   }
 
   const pages = await doc.finish(w.productName);

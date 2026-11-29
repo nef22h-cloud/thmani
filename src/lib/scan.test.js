@@ -254,3 +254,11 @@ test('أصناف PDF: أرقام داخل الاسم وسطر مكمّل', () =>
     { name: 'شاحن أنكر 65 واط', amount: 150 },
   ]);
 });
+
+test('OCR: ضمان الجهاز وضمان القطع', () => {
+  const r = parseInvoiceText('مكيف سبليت جري 24 ألف وحدة\nضمان الكمبروسر 10 سنوات\nمدة الضمان: سنتين', '2026-11-26');
+  assert.deepEqual(r.warranty, { value: 2, unit: 'years' });
+  assert.deepEqual(r.extras, [{ name: 'الكمبروسر', value: 10, unit: 'years' }]);
+  const r2 = parseInvoiceText('Warranty: 1 year\nCompressor warranty 5 years', '2026-11-26');
+  assert.deepEqual(r2.warranty, { value: 1, unit: 'years' });
+});
