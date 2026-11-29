@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import PageHeader from '../components/PageHeader.jsx';
 import BackupCard from '../components/BackupCard.jsx';
 import LockCard from '../components/LockCard.jsx';
+import AccountCard from '../components/AccountCard.jsx';
 import { BellIcon } from '../components/Icons.jsx';
 import { useSettings } from '../hooks/useSettings.jsx';
 import { daysLabel, formatHijri, toISODate, today } from '../lib/dates.js';
@@ -35,6 +36,8 @@ export default function Settings() {
     <>
       <PageHeader title="الإعدادات" />
       <div className="space-y-4 px-4">
+        <AccountCard />
+
         <Card title="التنبيهات">
           <Toggle
             label="تفعيل التنبيهات"

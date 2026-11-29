@@ -5,6 +5,7 @@ import App from './App.jsx';
 import { SettingsProvider } from './hooks/useSettings.jsx';
 import { LockGate } from './hooks/useLock.jsx';
 import { initPWA } from './services/pwa.js';
+import { hasStoredSession } from './services/cloud.js';
 import './index.css';
 
 createRoot(document.getElementById('root')).render(
@@ -20,3 +21,6 @@ createRoot(document.getElementById('root')).render(
 );
 
 initPWA();
+
+// مزامنة سحابية تلقائية لو المستخدم مسجّل دخول (المكتبة تنحمّل بس لو فيه جلسة)
+if (hasStoredSession()) import('./services/sync.js').then((m) => m.startAutoSync());
