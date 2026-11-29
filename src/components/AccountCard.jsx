@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '../hooks/useSettings.jsx';
-import { consumeAuthRedirect, getSession, hasStoredSession, onAuthChange, sendPasswordReset, signIn, signOutCloud, signUp, updatePassword } from '../services/cloud.js';
+import { consumeAuthRedirect, deleteAccount, getSession, hasStoredSession, onAuthChange, sendPasswordReset, signIn, signOutCloud, signUp, updatePassword } from '../services/cloud.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { disableServerPush } from '../services/serverPush.js';
 import { CloudIcon } from './Icons.jsx';
+import { Link } from 'react-router-dom';
+import { resetAllData } from '../services/lock.js';
 
 /** الحساب والمزامنة السحابية: تسجيل دخول برمز يوصل للإيميل */
 export default function AccountCard() {
@@ -18,6 +20,7 @@ export default function AccountCard() {
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState(null);
   const [confirmOut, setConfirmOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let off;
@@ -136,6 +139,22 @@ export default function AccountCard() {
               تسجيل خروج
             </button>
           </div>
+          <button type="button" className="w-full pt-1 text-sm text-red-600 dark:text-red-400" onClick={() => setDeleting(true)}>
+            حذف حسابي
+          </button>
+          {deleting && (
+            <DeleteAccountDialog
+              email={session.user.email}
+              onCancel={() => setDeleting(false)}
+              onDeleted={async (wipe) => {
+                if (wipe) return resetAllData();
+                setDeleting(false);
+                setSession(null);
+                setMode('signin');
+                setInfo('انحذف حسابك وكل بياناتك من السحابة. نسختك في هذا الجهاز باقية.');
+              }}
+            />
+          )}
         </>
       ) : (
         <form onSubmit={onSubmit} className="space-y-3">
@@ -179,6 +198,14 @@ export default function AccountCard() {
           <button type="submit" className="btn-primary w-full" disabled={busy || (mode !== 'newPassword' && !email.includes('@')) || (mode !== 'forgot' && !password)}>
             {busy ? 'لحظة…' : { signin: 'دخول', signup: 'سجّل حساب', forgot: 'أرسل رابط استرجاع', newPassword: 'حفظ كلمة السر' }[mode]}
           </button>
+          {mode === 'signup' && (
+            <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+              بالتسجيل توافق على{' '}
+              <Link to="/privacy" className="font-medium text-brand-700 underline dark:text-brand-400">
+                سياسة الخصوصية
+              </Link>
+            </p>
+          )}
           {mode === 'signin' && (
             <button type="button" className="w-full text-sm font-medium text-brand-700 dark:text-brand-400" onClick={() => (setMode('forgot'), setError(null))}>
               نسيت كلمة السر؟
@@ -201,5 +228,51 @@ export default function AccountCard() {
         onCancel={() => setConfirmOut(false)}
       />
     </section>
+  );
+}
+
+function DeleteAccountDialog({ email, onCancel, onDeleted }) {
+  const [password, setPassword] = useState('');
+  const [wipe, setWipe] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await disableServerPush().catch(() => {});
+      await deleteAccount(password);
+      await onDeleted(wipe);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={onCancel} role="dialog" aria-modal="true">
+      <form className="card w-full max-w-sm space-y-4 p-5" onClick={(e) => e.stopPropagation()} onSubmit={onSubmit} style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+        <h2 className="text-lg font-bold text-red-600 dark:text-red-400">حذف الحساب نهائياً</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          بينحذف حساب <strong dir="ltr">{email}</strong> وكل ضماناتك ومطالباتك وصورك من السحابة، وتتوقف التنبيهات من السيرفر. ما تقدر تتراجع.
+        </p>
+        <input type="password" className="input" dir="ltr" placeholder="كلمة السر للتأكيد" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required aria-label="كلمة السر" />
+        <label className="flex cursor-pointer items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5 accent-red-600" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
+          <span>امسح بياناتي من هذا الجهاز بعد (لو ما اخترته، تبقى ضماناتك في الجوال بدون مزامنة)</span>
+        </label>
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
+            إلغاء
+          </button>
+          <button type="submit" className="btn bg-red-600 text-white" disabled={busy || !password}>
+            {busy ? 'نحذف…' : 'احذف حسابي'}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

@@ -115,3 +115,37 @@ function friendly(error) {
   e.cause = error;
   return e;
 }
+
+/**
+ * حذف الحساب نهائياً: نتأكد من كلمة السر، نحذف الصور من التخزين، وبعدين الحساب وكل سجلاته.
+ */
+export async function deleteAccount(password) {
+  const sb = await getCloud();
+  const { data: s } = await sb.auth.getSession();
+  const user = s.session?.user;
+  if (!user) throw new Error('لازم تكون مسجّل دخول.');
+  const { error: authError } = await sb.auth.signInWithPassword({ email: user.email, password });
+  if (authError) throw new Error('كلمة السر غلط.');
+  // الصور (التخزين ما ينحذف تلقائياً مع الحساب)
+  for (;;) {
+    const { data: files, error } = await sb.storage.from('images').list(user.id, { limit: 100 });
+    if (error || !files?.length) break;
+    const { error: rmError } = await sb.storage.from('images').remove(files.map((f) => `${user.id}/${f.name}`));
+    if (rmError) throw friendly(rmError);
+    if (files.length < 100) break;
+  }
+  const { error } = await sb.rpc('delete_my_account');
+  if (error) throw friendly(error);
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+}
+
+/** إرسال ملاحظة أو اقتراح (توصل لصاحب التطبيق في لوحة Supabase) */
+export async function sendFeedback(message, contact) {
+  const sb = await getCloud();
+  const { error } = await sb.from('feedback').insert({
+    message: message.trim(),
+    contact: contact?.trim() || null,
+    meta: { version: '1.0', ua: navigator.userAgent.slice(0, 200), standalone: matchMedia('(display-mode: standalone)').matches },
+  });
+  if (error) throw friendly(error);
+}
