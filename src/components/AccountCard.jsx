@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '../hooks/useSettings.jsx';
-import { getSession, hasStoredSession, onAuthChange, sendLoginCode, signOutCloud, verifyLoginCode } from '../services/cloud.js';
+import { consumeAuthRedirect, getSession, hasStoredSession, onAuthChange, sendPasswordReset, signIn, signOutCloud, signUp, updatePassword } from '../services/cloud.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { CloudIcon } from './Icons.jsx';
 
@@ -8,9 +8,10 @@ import { CloudIcon } from './Icons.jsx';
 export default function AccountCard() {
   const { settings } = useSettings();
   const [session, setSession] = useState(undefined); // undefined = نحمّل
-  const [step, setStep] = useState('email'); // email | code
+  const [mode, setMode] = useState('signin'); // signin | signup | forgot | newPassword
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [info, setInfo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [syncing, setSyncing] = useState(false);
@@ -19,36 +20,53 @@ export default function AccountCard() {
 
   useEffect(() => {
     let off;
-    getSession().then(setSession).catch(() => setSession(null));
+    // انفتح التطبيق من رابط إيميل (تأكيد الحساب أو استرجاع كلمة السر)
+    consumeAuthRedirect()
+      .then((type) => {
+        if (type === 'recovery') setMode('newPassword');
+        else if (type) setInfo('تم تأكيد إيميلك ✓');
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => getSession().then(setSession).catch(() => setSession(null)));
     if (hasStoredSession()) onAuthChange(setSession).then((u) => (off = u));
     return () => off?.();
   }, []);
 
-  async function onSend(e) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      await sendLoginCode(email.trim().toLowerCase());
-      setStep('code');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const afterLogin = async (s) => {
+    setSession(s);
+    setPassword('');
+    const { startAutoSync } = await import('../services/sync.js');
+    startAutoSync();
+    await runSync();
+  };
 
-  async function onVerify(e) {
+  async function onSubmit(e) {
     e.preventDefault();
     setError(null);
+    setInfo(null);
+    const mail = email.trim().toLowerCase();
     setBusy(true);
     try {
-      const s = await verifyLoginCode(email.trim().toLowerCase(), code.trim());
-      setSession(s);
-      setCode('');
-      const { startAutoSync } = await import('../services/sync.js');
-      startAutoSync();
-      await runSync();
+      if (mode === 'signin') await afterLogin(await signIn(mail, password));
+      else if (mode === 'signup') {
+        if (password.length < 8) throw new Error('كلمة السر لازم تكون 8 حروف أو أكثر.');
+        const r = await signUp(mail, password);
+        if (r.session) await afterLogin(r.session);
+        else {
+          setInfo('أرسلنا لك إيميل تأكيد. اضغط الرابط اللي فيه، وبعدها ارجع هنا وسجّل دخول.');
+          setMode('signin');
+        }
+      } else if (mode === 'forgot') {
+        await sendPasswordReset(mail);
+        setInfo('أرسلنا لك رابط. افتحه واختر كلمة سر جديدة، وبعدها سجّل دخول بها هنا.');
+        setMode('signin');
+      } else if (mode === 'newPassword') {
+        if (password.length < 8) throw new Error('كلمة السر لازم تكون 8 حروف أو أكثر.');
+        await updatePassword(password);
+        setInfo('تم تغيير كلمة السر ✓');
+        setMode('signin');
+        await afterLogin(await getSession());
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -77,7 +95,7 @@ export default function AccountCard() {
     setConfirmOut(false);
     await signOutCloud();
     setSession(null);
-    setStep('email');
+    setMode('signin');
   }
 
   const last = settings.sync?.lastSyncAt;
@@ -116,37 +134,58 @@ export default function AccountCard() {
             </button>
           </div>
         </>
-      ) : step === 'email' ? (
-        <form onSubmit={onSend} className="space-y-3">
-          <input type="email" inputMode="email" autoComplete="email" dir="ltr" className="input text-left" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={busy || !email.includes('@')}>
-            {busy ? 'نرسل…' : 'أرسل رمز الدخول'}
-          </button>
-          <p className="text-xs text-slate-500 dark:text-slate-400">بيوصلك إيميل فيه رمز من أرقام. ما يحتاج كلمة سر.</p>
-        </form>
       ) : (
-        <form onSubmit={onVerify} className="space-y-3">
-          <p className="text-sm">
-            أرسلنا رمز إلى <strong dir="ltr">{email}</strong>. اكتبه هنا (شيّك على مجلد الرسائل غير المرغوب فيها لو ما لقيته).
-          </p>
-          <input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            dir="ltr"
-            className="input text-center text-2xl tracking-[0.4em]"
-            placeholder="••••••"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
-            autoFocus
-          />
+        <form onSubmit={onSubmit} className="space-y-3">
+          {mode !== 'newPassword' && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              {[
+                ['signin', 'عندي حساب'],
+                ['signup', 'حساب جديد'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => (setMode(id), setError(null))}
+                  aria-pressed={mode === id}
+                  className={`min-h-10 rounded-lg text-sm font-medium ${mode === id ? 'bg-white shadow-sm dark:bg-slate-950' : 'text-slate-600 dark:text-slate-400'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === 'newPassword' && <p className="font-medium">اختر كلمة سر جديدة</p>}
+          {mode !== 'newPassword' && (
+            <input type="email" inputMode="email" autoComplete="email" dir="ltr" className="input text-left" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="الإيميل" />
+          )}
+          {mode !== 'forgot' && (
+            <input
+              type="password"
+              dir="ltr"
+              className="input text-left"
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              placeholder={mode === 'signin' ? 'كلمة السر' : 'كلمة سر (8 حروف أو أكثر)'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              aria-label="كلمة السر"
+            />
+          )}
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={busy || code.length < 6}>
-            {busy ? 'نتحقق…' : 'دخول'}
+          {info && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">{info}</p>}
+          <button type="submit" className="btn-primary w-full" disabled={busy || (mode !== 'newPassword' && !email.includes('@')) || (mode !== 'forgot' && !password)}>
+            {busy ? 'لحظة…' : { signin: 'دخول', signup: 'سجّل حساب', forgot: 'أرسل رابط استرجاع', newPassword: 'حفظ كلمة السر' }[mode]}
           </button>
-          <button type="button" className="w-full text-sm font-medium text-brand-700 dark:text-brand-400" onClick={() => (setStep('email'), setError(null))}>
-            غيّر الإيميل أو أرسل رمز جديد
-          </button>
+          {mode === 'signin' && (
+            <button type="button" className="w-full text-sm font-medium text-brand-700 dark:text-brand-400" onClick={() => (setMode('forgot'), setError(null))}>
+              نسيت كلمة السر؟
+            </button>
+          )}
+          {mode === 'forgot' && (
+            <button type="button" className="w-full text-sm font-medium text-brand-700 dark:text-brand-400" onClick={() => setMode('signin')}>
+              رجوع لتسجيل الدخول
+            </button>
+          )}
         </form>
       )}
 

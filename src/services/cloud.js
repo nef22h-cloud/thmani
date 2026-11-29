@@ -32,17 +32,54 @@ export async function getSession() {
   return data.session;
 }
 
-export async function sendLoginCode(email) {
+const APP_URL = new URL(import.meta.env.BASE_URL, location.origin).href;
+
+/** حساب جديد. يرجع { session } لو دخل مباشرة، أو { needsConfirm: true } لو لازم يأكد الإيميل */
+export async function signUp(email, password) {
   const sb = await getCloud();
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${APP_URL}settings` } });
+  if (error) throw friendly(error);
+  // إيميل مسجّل من قبل: Supabase يرجع مستخدم بدون هويات
+  if (data.user && !data.user.identities?.length) throw new Error('هذا الإيميل مسجّل من قبل. اختر "عندي حساب".');
+  return data.session ? { session: data.session } : { needsConfirm: true };
+}
+
+export async function signIn(email, password) {
+  const sb = await getCloud();
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw friendly(error);
+  return data.session;
+}
+
+/** رابط إعادة تعيين كلمة السر (يفتح التطبيق على صفحة كلمة سر جديدة) */
+export async function sendPasswordReset(email) {
+  const sb = await getCloud();
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${APP_URL}settings` });
   if (error) throw friendly(error);
 }
 
-export async function verifyLoginCode(email, token) {
+export async function updatePassword(password) {
   const sb = await getCloud();
-  const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  const { error } = await sb.auth.updateUser({ password });
   if (error) throw friendly(error);
-  return data.session;
+}
+
+/** لو التطبيق انفتح من رابط إيميل (تأكيد/استرجاع كلمة سر): نسجّل الجلسة من الرابط */
+export async function consumeAuthRedirect() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  if (!hash.get('access_token') && !query.get('code')) return null;
+  const sb = await getCloud();
+  let type = hash.get('type');
+  if (hash.get('access_token')) {
+    const { error } = await sb.auth.setSession({ access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token') });
+    if (error) throw friendly(error);
+  } else {
+    const { error } = await sb.auth.exchangeCodeForSession(query.get('code'));
+    if (error) throw friendly(error);
+  }
+  history.replaceState(null, '', location.pathname);
+  return type || 'signin';
 }
 
 export async function signOutCloud() {
@@ -59,15 +96,21 @@ export async function onAuthChange(cb) {
 function friendly(error) {
   const m = String(error?.message ?? '');
   const e = new Error(
-    /rate limit|too many|security purposes/i.test(m)
-      ? 'طلبت رموز كثيرة. انتظر شوي (حتى ساعة) وحاول مرة ثانية.'
-      : /expired|invalid/i.test(m)
-        ? 'الرمز غلط أو انتهت صلاحيته. اطلب رمز جديد.'
-        : /email/i.test(m) && /valid/i.test(m)
-          ? 'الإيميل غير صحيح.'
-          : !navigator.onLine
-            ? 'ما فيه إنترنت.'
-            : 'صار خطأ في الاتصال. حاول مرة ثانية.'
+    /invalid login credentials/i.test(m)
+      ? 'الإيميل أو كلمة السر غلط.'
+      : /email not confirmed/i.test(m)
+        ? 'لازم تأكد إيميلك أول: افتح الإيميل اللي وصلك واضغط الرابط.'
+        : /already registered|already exists/i.test(m)
+          ? 'هذا الإيميل مسجّل من قبل. اختر "عندي حساب".'
+          : /password/i.test(m) && /(6|characters|short|weak)/i.test(m)
+            ? 'كلمة السر ضعيفة. استخدم 8 حروف أو أكثر.'
+            : /rate limit|too many|security purposes/i.test(m)
+              ? 'محاولات كثيرة. انتظر شوي وحاول مرة ثانية.'
+              : /email/i.test(m) && /valid/i.test(m)
+                ? 'الإيميل غير صحيح.'
+                : !navigator.onLine
+                  ? 'ما فيه إنترنت.'
+                  : 'صار خطأ في الاتصال. حاول مرة ثانية.'
   );
   e.cause = error;
   return e;
