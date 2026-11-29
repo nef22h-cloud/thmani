@@ -7,8 +7,10 @@ import { needsBackupReminder } from '../lib/backup.js';
 import { hasStoredSession } from '../services/cloud.js';
 import { CATEGORIES, STATUS_LABELS } from '../lib/constants.js';
 import { formatMoney } from '../lib/format.js';
-import { getStatus, sortByExpiry, summarize } from '../lib/warranty.js';
+import { daysUntil, getStatus, sortByExpiry, summarize } from '../lib/warranty.js';
 import WarrantyCard from '../components/WarrantyCard.jsx';
+import ProductThumb from '../components/ProductThumb.jsx';
+import { daysLabel } from '../lib/dates.js';
 import { CloudIcon, SearchIcon, ShieldIcon, XIcon } from '../components/Icons.jsx';
 
 export default function Home() {
@@ -50,20 +52,24 @@ export default function Home() {
 
   return (
     <div className="px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1rem)' }}>
-      <header className="mb-5 flex items-center gap-3">
-        <div className="flex size-11 items-center justify-center rounded-2xl bg-brand-700 text-white dark:bg-brand-600">
-          <ShieldIcon />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold">ضماني</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">فواتيرك وضماناتك في مكان واحد</p>
+      <header className="mb-5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-12 items-center justify-center rounded-full bg-butter text-[#6b4e00] dark:bg-[#6b4e00]/40 dark:text-[#ffe08a]">
+            <ShieldIcon className="size-6" />
+          </span>
+          <div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{greeting()}</p>
+            <h1 className="text-2xl font-extrabold">{warranties.length ? 'بيتك بأمان' : 'ضماني'}</h1>
+          </div>
         </div>
       </header>
 
-      <section className="grid grid-cols-3 gap-3" aria-label="ملخص">
-        <Stat label="ضمان ساري" value={summary.active} tone="text-emerald-600 dark:text-emerald-400" />
-        <Stat label="قرب ينتهي" value={summary.expiring} tone="text-amber-600 dark:text-amber-400" />
-        <Stat label="قيمة المضمون" value={formatMoney(summary.totalValue).replace(' ر.س', '')} unit="ر.س" />
+      {warranties.length > 0 && <Hero warranties={warranties} settings={settings} />}
+
+      <section className="mt-4 flex gap-2.5" aria-label="ملخص">
+        <Stat label="سارية" value={summary.active} className="flex-1 bg-mint text-brand-800 dark:bg-brand-800/40 dark:text-brand-100" />
+        <Stat label="قرب يخلص" value={summary.expiring} className="flex-1 bg-butter text-[#5e4700] dark:bg-[#6b4e00]/40 dark:text-[#ffe08a]" />
+        <Stat label="ر.س مضمونة" value={formatMoney(summary.totalValue).replace(' ر.س', '')} small className="flex-[1.35] bg-lilac text-[#45397a] dark:bg-[#4a3a8c]/40 dark:text-[#d9cfff]" />
       </section>
 
       {showBackupReminder && (
@@ -89,7 +95,7 @@ export default function Home() {
             <Chip active={status === 'all'} onClick={() => setStatus('all')}>الكل</Chip>
             {(warranties ?? []).some((w) => w.householdId) && (
               <Chip active={status === 'family'} onClick={() => setStatus('family')}>
-                🏠 العائلة
+                العائلة
               </Chip>
             )}
             {Object.entries(STATUS_LABELS).map(([id, label]) => (
@@ -123,15 +129,64 @@ export default function Home() {
   );
 }
 
-function Stat({ label, value, unit, tone = '' }) {
+function Stat({ label, value, small, className = '' }) {
   return (
-    <div className="card p-3 text-center">
-      <p className={`num truncate text-2xl font-bold ${tone}`}>{value}</p>
-      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-        {label}
-        {unit && <span> ({unit})</span>}
-      </p>
+    <div className={`rounded-3xl px-3.5 py-3 ${className}`}>
+      <p className={`num font-extrabold leading-tight ${small ? 'text-xl' : 'text-2xl'}`}>{value}</p>
+      <p className="mt-0.5 text-sm font-medium opacity-90">{label}</p>
     </div>
+  );
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'مساء الخير' : h < 12 ? 'صباح الخير' : h < 17 ? 'هلا والله' : 'مساء الخير';
+}
+
+/** البطاقة الكبيرة: أقرب شي يحتاج انتباه (ضمان أو مدة استرجاع)، وإلا "كل شي بخير" */
+function Hero({ warranties, settings }) {
+  const threshold = settings.expiringThresholdDays ?? 30;
+  const items = [];
+  for (const w of warranties) {
+    if (w.claimed) continue;
+    const l = daysUntil(w.expiryDate);
+    if (l !== null && l >= 0) items.push({ w, left: l, type: 'warranty' });
+    const r = daysUntil(w.returnDeadline);
+    if (r !== null && r >= 0 && r <= 3) items.push({ w, left: r, type: 'return' });
+  }
+  items.sort((a, b) => a.left - b.left);
+  const top = items[0];
+  const urgent = top && (top.type === 'return' || top.left <= threshold);
+
+  if (!top) return null;
+  const when = top.left === 0 ? 'اليوم' : `بعد ${daysLabel(top.left)}`;
+  return (
+    <section className={`relative overflow-hidden rounded-[32px] p-5 ${urgent ? 'bg-peach dark:bg-[#5a2e1c]' : 'bg-mint dark:bg-brand-900/60'}`}>
+      <span className="absolute -bottom-8 -left-7 size-36 rounded-full bg-white/45 dark:bg-white/5" aria-hidden />
+      <Link to={`/w/${top.w.id}`} className="absolute bottom-5 left-5 flex size-[88px] -rotate-6 items-center justify-center rounded-[26px] bg-white shadow-[0_10px_24px_rgba(120,60,20,0.12)] dark:bg-slate-900" aria-label={top.w.productName}>
+        <ProductThumb warranty={top.w} className="size-16" iconClass="size-9" />
+      </Link>
+      <div className="relative flex max-w-[64%] flex-col gap-2">
+        <span className={`self-start rounded-full bg-white px-3 py-1 text-xs font-bold ${urgent ? 'text-[#b23a22]' : 'text-brand-700'} dark:bg-slate-900`}>
+          {urgent ? 'انتبه' : 'كل شي بخير'}
+        </span>
+        <h2 className="text-xl leading-snug font-extrabold text-ink dark:text-white">
+          {urgent
+            ? top.type === 'return'
+              ? `مدة استرجاع ${top.w.productName} تخلص ${when}`
+              : `ضمان ${top.w.productName} يخلص ${when}`
+            : `أقرب ضمان ينتهي: ${top.w.productName} ${when}`}
+        </h2>
+        <p className="text-sm text-[#5c4334] dark:text-slate-300">
+          {urgent ? `لو فيه أي مشكلة، راجع ${top.w.storeName || 'المتجر'} الحين` : 'ضماناتك سارية، وبننبهك قبل ما تخلص'}
+        </p>
+        {urgent && top.type === 'warranty' && (
+          <Link to={`/w/${top.w.id}/claims/new`} className="mt-1 self-start rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-slate-50 active:scale-[0.97] dark:bg-white dark:text-ink">
+            سجّل مطالبة
+          </Link>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -167,13 +222,13 @@ function EmptyState() {
 
 function BackupReminder({ neverBackedUp, onDismiss }) {
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-200 dark:bg-sky-950/40 dark:ring-sky-900">
-      <CloudIcon className="size-6 shrink-0 text-sky-700 dark:text-sky-300" />
-      <Link to="/settings#backup" className="flex-1 text-sm text-sky-900 dark:text-sky-100">
+    <div className="mt-4 flex items-center gap-3 rounded-[22px] bg-butter/60 p-3 ring-1 ring-butter dark:bg-amber-950/30 dark:ring-amber-900/50">
+      <CloudIcon className="size-6 shrink-0 text-amber-800 dark:text-amber-300" />
+      <Link to="/settings#backup" className="flex-1 text-sm text-ink dark:text-amber-50">
         <span className="block font-semibold">{neverBackedUp ? 'خذ نسخة احتياطية' : 'عندك تعديلات ما انحفظت في نسخة'}</span>
-        <span className="block text-sky-800/80 dark:text-sky-200/80">عشان ما تضيع فواتيرك لو غيّرت جوالك</span>
+        <span className="block text-ink/70 dark:text-amber-100/70">عشان ما تضيع فواتيرك لو غيّرت جوالك</span>
       </Link>
-      <button onClick={onDismiss} className="flex size-9 items-center justify-center rounded-full text-sky-700 dark:text-sky-300" aria-label="إخفاء التذكير">
+      <button onClick={onDismiss} className="flex size-9 items-center justify-center rounded-full text-amber-800 dark:text-amber-300" aria-label="إخفاء التذكير">
         <XIcon className="size-5" />
       </button>
     </div>

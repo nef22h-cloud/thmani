@@ -10,7 +10,7 @@ export default function Layout() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
-      <main className={hideNav ? 'pb-8' : 'pb-28'}>
+      <main className={hideNav ? 'pb-8' : 'pb-32'}>
         <Outlet />
       </main>
       {!hideNav && <BottomNav />}
@@ -21,43 +21,33 @@ export default function Layout() {
 function BottomNav() {
   const openClaims = useLiveQuery(() => db.claims.where('status').anyOf('open', 'inProgress').count(), [], 0);
   const item = ({ isActive }) =>
-    `relative flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium ${
-      isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500 dark:text-slate-400'
+    `relative flex h-12 items-center justify-center gap-1.5 justify-self-center rounded-full transition-all ${
+      isActive ? 'w-16 bg-peach text-ink' : 'w-12 text-[#e9dccd] hover:text-white'
     }`;
   return (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-    >
-      <div className="mx-auto flex max-w-lg items-end px-1">
-        <NavLink to="/" end className={item}>
-          <HomeIcon />
-          الرئيسية
+    <nav className="fixed inset-x-0 bottom-0 z-20 px-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }} aria-label="التنقل">
+      <div className="mx-auto grid h-[68px] max-w-md grid-cols-5 items-center rounded-full bg-ink px-1.5 shadow-[0_12px_30px_rgba(43,33,24,0.25)] ring-1 ring-white/5 dark:bg-slate-900 dark:ring-slate-700">
+        <NavLink to="/" end className={item} aria-label="الرئيسية">
+          <HomeIcon className="size-[22px]" />
         </NavLink>
-        <NavLink to="/claims" className={item}>
+        <NavLink to="/claims" className={item} aria-label="المطالبات">
           <span className="relative">
-            <ClaimIcon />
+            <ClaimIcon className="size-[22px]" />
             {openClaims > 0 && (
-              <span className="absolute -top-1.5 -left-2 flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[11px] leading-5 font-bold text-white" aria-label={`${openClaims} مطالبة مفتوحة`}>
+              <span className="absolute -top-2 -left-2.5 flex min-w-5 items-center justify-center rounded-full bg-[#e2553b] px-1 text-[11px] leading-5 font-bold text-white" aria-label={`${openClaims} مطالبة مفتوحة`}>
                 {openClaims}
               </span>
             )}
           </span>
-          المطالبات
         </NavLink>
-        <NavLink to="/add" className="-mt-5 flex flex-1 flex-col items-center gap-1 pb-2 text-xs font-medium text-brand-700 dark:text-brand-400" aria-label="إضافة ضمان">
-          <span className="flex size-13 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-brand-700/30 ring-4 ring-white dark:bg-brand-600 dark:ring-slate-900">
-            <PlusIcon className="size-7" />
-          </span>
-          إضافة
+        <NavLink to="/add" className="flex size-[52px] items-center justify-center justify-self-center rounded-full bg-slate-50 text-ink transition active:scale-95" aria-label="إضافة ضمان">
+          <PlusIcon className="size-7" />
         </NavLink>
-        <NavLink to="/family" className={item}>
-          <FamilyIcon />
-          العائلة
+        <NavLink to="/family" className={item} aria-label="العائلة">
+          <FamilyIcon className="size-[22px]" />
         </NavLink>
-        <NavLink to="/settings" className={item}>
-          <SettingsIcon />
-          الإعدادات
+        <NavLink to="/settings" className={item} aria-label="الإعدادات">
+          <SettingsIcon className="size-[22px]" />
         </NavLink>
       </div>
     </nav>

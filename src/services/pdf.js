@@ -13,10 +13,10 @@ import { safeFileName } from './share.js';
 const W = 1240;
 const H = 1754;
 const M = 80; // الهامش
-const FONT = '"IBM Plex Sans Arabic", "Tajawal", system-ui, sans-serif';
+const FONT = '"Tajawal", "IBM Plex Sans Arabic", system-ui, sans-serif';
 const C = {
-  brand: '#0f766e',
-  brandSoft: '#e6f4f1',
+  brand: '#1f6f5c',
+  brandSoft: '#eaf6f1',
   text: '#0f172a',
   muted: '#64748b',
   line: '#e2e8f0',
@@ -308,7 +308,7 @@ async function loadFonts() {
   if (!document.fonts?.load) return;
   try {
     await Promise.race([
-      Promise.all(['400', '500', '700'].map((w) => document.fonts.load(`${w} 30px "IBM Plex Sans Arabic"`, 'ضمان'))),
+      Promise.all(['400', '500', '700', '800'].map((w) => document.fonts.load(`${w} 30px "Tajawal"`, 'ضمان'))),
       new Promise((r) => setTimeout(r, 3000)),
     ]);
   } catch {

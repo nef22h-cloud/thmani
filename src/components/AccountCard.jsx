@@ -163,7 +163,7 @@ export default function AccountCard() {
   return (
     <section className="card space-y-4 p-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-mint text-brand-700 dark:bg-emerald-950/50 dark:text-emerald-300">
           <CloudIcon className="size-6" />
         </span>
         <div>

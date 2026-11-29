@@ -1,3 +1,4 @@
+import { FamilyIcon } from './Icons.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createFamily, getFamily, joinFamily, leaveFamily, regenerateInviteCode, removeMember } from '../services/family.js';
@@ -72,8 +73,8 @@ export default function FamilyCard() {
   return (
     <section className="card space-y-4 p-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-xl dark:bg-violet-950/50" aria-hidden>
-          🏠
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lilac text-[#5b3fb0] dark:bg-violet-950/60 dark:text-violet-300" aria-hidden>
+          <FamilyIcon className="size-6" />
         </span>
         <div>
           <h2 className="font-bold">العائلة</h2>

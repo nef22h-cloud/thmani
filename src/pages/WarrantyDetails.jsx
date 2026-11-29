@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import PageHeader from '../components/PageHeader.jsx';
-import ProgressBar from '../components/ProgressBar.jsx';
+import ProgressRing from '../components/ProgressRing.jsx';
+import ProductThumb from '../components/ProductThumb.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import Thumb from '../components/Thumb.jsx';
 import ImageViewer from '../components/ImageViewer.jsx';
@@ -108,14 +109,12 @@ export default function WarrantyDetails() {
         {/* البطاقة الرئيسية */}
         <section className="card p-5">
           <div className="flex items-start gap-3">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-3xl dark:bg-slate-800" aria-hidden>
-              {cat.icon}
-            </span>
+            <ProductThumb warranty={w} className="size-16" iconClass="size-8" />
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-bold">{w.productName}</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {cat.label}
-                {w.householdId && <span className="ms-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">🏠 مشترك{ownerName(w, settings.family) ? ` · من ${ownerName(w, settings.family)}` : ''}</span>}
+                {w.householdId && <span className="ms-2 rounded-full bg-lilac px-2.5 py-0.5 text-xs font-bold text-[#5b3fb0] dark:bg-violet-950/60 dark:text-violet-300">مشترك{ownerName(w, settings.family) ? ` · من ${ownerName(w, settings.family)}` : ''}</span>}
               </p>
             </div>
             <StatusBadge status={status} />
@@ -126,12 +125,20 @@ export default function WarrantyDetails() {
             </p>
           )}
           {status !== 'claimed' && (
-            <div className="mt-5">
-              <div className="mb-2 flex items-baseline justify-between">
-                <span className="text-2xl font-bold">{remainingText(left)}</span>
-                <span className="text-sm text-slate-500">من {durationLabel(w.warrantyMonths)}</span>
+            <div className="mt-5 flex items-center gap-4 rounded-3xl bg-slate-50 p-4 dark:bg-slate-800/50">
+              <ProgressRing
+                ratio={remainingRatio(w)}
+                level={left !== null && left < 0 ? 'muted' : urgencyLevel(left, settings.expiringThresholdDays)}
+                size={88}
+                stroke={9}
+              >
+                <span className="num text-2xl font-extrabold">{left !== null && left >= 0 ? (left > 999 ? Math.round(left / 365) : left) : '—'}</span>
+                <span className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{left !== null && left > 999 ? 'سنة' : 'يوم'}</span>
+              </ProgressRing>
+              <div className="min-w-0">
+                <p className="text-xl font-extrabold">{remainingText(left)}</p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">من ضمان {durationLabel(w.warrantyMonths)} · ينتهي {formatDate(w.expiryDate, { hijri })}</p>
               </div>
-              <ProgressBar ratio={remainingRatio(w)} level={urgencyLevel(left, settings.expiringThresholdDays)} />
             </div>
           )}
           {returnLeft !== null && returnLeft >= 0 && (

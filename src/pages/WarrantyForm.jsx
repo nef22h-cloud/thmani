@@ -4,6 +4,7 @@ import { clearDraft, peekDraft } from '../services/draft.js';
 import PageHeader from '../components/PageHeader.jsx';
 import ImagePicker from '../components/ImagePicker.jsx';
 import CameraScanner from '../components/CameraScanner.jsx';
+import CategoryIcon from '../components/CategoryIcon.jsx';
 import Toast from '../components/Toast.jsx';
 import { QrIcon, XIcon } from '../components/Icons.jsx';
 import { decodeZatcaQR } from '../lib/zatca.js';
@@ -242,14 +243,14 @@ export default function WarrantyForm() {
                   type="button"
                   key={c.id}
                   onClick={() => setForm((f) => ({ ...f, category: c.id }))}
-                  className={`flex min-h-16 flex-col items-center justify-center rounded-xl p-2 text-xs font-medium ring-1 transition ${
+                  className={`flex min-h-20 flex-col items-center justify-center rounded-2xl p-2 text-xs font-bold ring-1 transition ${
                     form.category === c.id
                       ? 'bg-brand-50 text-brand-800 ring-2 ring-brand-600 dark:bg-brand-900/40 dark:text-brand-200 dark:ring-brand-400'
                       : 'bg-white ring-slate-200 dark:bg-slate-900 dark:ring-slate-700'
                   }`}
                   aria-pressed={form.category === c.id}
                 >
-                  <span className="text-xl" aria-hidden>{c.icon}</span>
+                  <CategoryIcon id={c.id} className="mb-1 size-9" iconClass="size-5" />
                   {c.label}
                 </button>
               ))}
