@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSettings } from '../hooks/useSettings.jsx';
 import { consumeAuthRedirect, getSession, hasStoredSession, onAuthChange, sendPasswordReset, signIn, signOutCloud, signUp, updatePassword } from '../services/cloud.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { disableServerPush } from '../services/serverPush.js';
 import { CloudIcon } from './Icons.jsx';
 
 /** الحساب والمزامنة السحابية: تسجيل دخول برمز يوصل للإيميل */
@@ -93,6 +94,8 @@ export default function AccountCard() {
 
   async function onSignOut() {
     setConfirmOut(false);
+    // نوقف تنبيهات السيرفر لهذا الجهاز قبل الخروج
+    await disableServerPush().catch(() => {});
     await signOutCloud();
     setSession(null);
     setMode('signin');

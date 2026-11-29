@@ -12,6 +12,8 @@ const BASE = import.meta.env.BASE_URL;
 export async function runReminders(show) {
   const settings = await loadSettings();
   if (!settings.notificationsEnabled) return [];
+  // التنبيهات من السيرفر مفعّلة: هو اللي يرسل، فما نكررها محلياً
+  if (settings.serverPush?.endpoint) return [];
 
   const [warranties, sent] = await Promise.all([
     db.warranties.toArray(),

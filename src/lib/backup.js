@@ -8,7 +8,7 @@ export const BACKUP_APP = 'damani';
 export const BACKUP_VERSION = 1;
 
 /** إعدادات خاصة بالجهاز ما ننقلها لجهاز ثاني */
-const DEVICE_SETTINGS = ['notificationsEnabled', 'lastBackupAt', 'backupReminderDismissedAt', 'lock', 'sync'];
+const DEVICE_SETTINGS = ['notificationsEnabled', 'lastBackupAt', 'backupReminderDismissedAt', 'lock', 'sync', 'serverPush'];
 
 /**
  * يبني كائن النسخة.

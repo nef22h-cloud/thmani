@@ -4,6 +4,8 @@ import PageHeader from '../components/PageHeader.jsx';
 import BackupCard from '../components/BackupCard.jsx';
 import LockCard from '../components/LockCard.jsx';
 import AccountCard from '../components/AccountCard.jsx';
+import ServerPushRow from '../components/ServerPushRow.jsx';
+import { disableServerPush, syncServerPushPrefs } from '../services/serverPush.js';
 import { BellIcon } from '../components/Icons.jsx';
 import { useSettings } from '../hooks/useSettings.jsx';
 import { daysLabel, formatHijri, toISODate, today } from '../lib/dates.js';
@@ -23,7 +25,10 @@ export default function Settings() {
   }, [settings.notificationsEnabled, permission]);
 
   async function toggleNotifications(on) {
-    if (!on) return update({ notificationsEnabled: false });
+    if (!on) {
+      disableServerPush().catch(() => {});
+      return update({ notificationsEnabled: false });
+    }
     const result = await requestNotificationPermission();
     setPermission(result);
     if (result === 'granted') {
@@ -51,13 +56,14 @@ export default function Settings() {
               <DaysEditor
                 label="نبّهني قبل انتهاء الضمان بـ"
                 values={settings.warrantyReminderDays}
-                onChange={(v) => update({ warrantyReminderDays: v })}
+                onChange={(v) => update({ warrantyReminderDays: v }).then(syncPrefs)}
               />
               <DaysEditor
                 label="نبّهني قبل انتهاء مدة الاسترجاع بـ"
                 values={settings.returnReminderDays}
-                onChange={(v) => update({ returnReminderDays: v })}
+                onChange={(v) => update({ returnReminderDays: v }).then(syncPrefs)}
               />
+              <ServerPushRow />
               <button className="btn-secondary w-full" onClick={sendTestNotification}>
                 <BellIcon className="size-5" />
                 جرّب إشعار
@@ -114,6 +120,8 @@ export default function Settings() {
     </>
   );
 }
+
+const syncPrefs = () => syncServerPushPrefs().catch(() => {});
 
 function permissionHint(p) {
   if (p === 'unsupported') return 'المتصفح ما يدعم الإشعارات. على الآيفون: ثبّت التطبيق على الشاشة الرئيسية أولاً (iOS 16.4+).';
