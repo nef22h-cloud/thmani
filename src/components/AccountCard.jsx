@@ -7,6 +7,8 @@ import { CloudIcon } from './Icons.jsx';
 import Captcha, { captchaEnabled } from './Captcha.jsx';
 import { Link } from 'react-router-dom';
 import { resetAllData } from '../services/lock.js';
+import { localCount, localOwner, wipeLocalData } from '../services/localData.js';
+import { loadSettings, updateSettings } from '../db/settingsRepo.js';
 
 /** الحساب والمزامنة السحابية: تسجيل دخول برمز يوصل للإيميل */
 export default function AccountCard() {
@@ -25,6 +27,8 @@ export default function AccountCard() {
   const [syncMsg, setSyncMsg] = useState(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [guestCount, setGuestCount] = useState(null);
+  const [outWarn, setOutWarn] = useState(false);
 
   useEffect(() => {
     let off;
@@ -35,18 +39,47 @@ export default function AccountCard() {
         else if (type) setInfo('تم تأكيد إيميلك ✓');
       })
       .catch((e) => setError(e.message))
-      .finally(() => getSession().then(setSession).catch(() => setSession(null)));
+      .finally(() =>
+        getSession()
+          .then(async (sess) => {
+            setSession(sess);
+            // قرار معلّق (انقفل التطبيق قبل ما يختار وش يسوي بضمانات الضيف)
+            if (sess && (await loadSettings()).sync?.guestPending) setGuestCount(await localCount());
+          })
+          .catch(() => setSession(null))
+      );
     if (hasStoredSession()) onAuthChange(setSession).then((u) => (off = u));
     return () => off?.();
   }, []);
 
-  const afterLogin = async (s) => {
-    setSession(s);
-    setPassword('');
+  const startSync = async () => {
     const { startAutoSync } = await import('../services/sync.js');
     startAutoSync();
     await runSync();
   };
+
+  const afterLogin = async (s) => {
+    setSession(s);
+    setPassword('');
+    const [owner, count] = await Promise.all([localOwner(), localCount()]);
+    if (count > 0 && owner && owner !== s.user.id) {
+      // بيانات حساب ثاني في الجهاز: نمسحها (محفوظة في حساب صاحبها) ونبدأ نظيف
+      await wipeLocalData();
+    } else if (count > 0 && !owner) {
+      // ضمانات أضافها قبل تسجيل الدخول: نسأله بدل ما ندمجها
+      await updateSettings({ sync: { guestPending: true } });
+      setGuestCount(count);
+      return;
+    }
+    await startSync();
+  };
+
+  async function decideGuest(keep) {
+    setGuestCount(null);
+    if (keep) await updateSettings({ sync: null });
+    else await wipeLocalData();
+    await startSync();
+  }
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -104,11 +137,23 @@ export default function AccountCard() {
     }
   }
 
-  async function onSignOut() {
+  async function onSignOut(force = false) {
     setConfirmOut(false);
-    // نوقف تنبيهات السيرفر لهذا الجهاز قبل الخروج
+    setOutWarn(false);
+    // نرفع آخر التعديلات قبل ما نمسح الجهاز
+    if (!force && !settings.sync?.guestPending) {
+      try {
+        const { syncNow } = await import('../services/sync.js');
+        await syncNow();
+      } catch {
+        setOutWarn(true);
+        return;
+      }
+    }
     await disableServerPush().catch(() => {});
     await signOutCloud();
+    // ضمانات الحساب تنشال من الجهاز (محفوظة في السحابة، وترجع لما يدخل صاحبها)
+    await wipeLocalData();
     setSession(null);
     setMode('signin');
   }
@@ -131,6 +176,20 @@ export default function AccountCard() {
 
       {session === undefined ? null : session ? (
         <>
+          {guestCount != null && (
+            <div className="space-y-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              <p className="font-semibold">عندك {guestCount === 1 ? 'ضمان واحد' : guestCount === 2 ? 'ضمانين' : `${guestCount} ضمانات`} في هذا الجهاز من قبل تسجيل الدخول</p>
+              <p>تبي تضيفها لحسابك (<span dir="ltr">{session.user.email}</span>)؟</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="btn-primary" onClick={() => decideGuest(true)}>
+                  أضفها لحسابي
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => decideGuest(false)}>
+                  امسحها من الجهاز
+                </button>
+              </div>
+            </div>
+          )}
           <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
             <p>
               مسجّل باسم: <strong dir="ltr">{session.user.email}</strong>
@@ -157,6 +216,7 @@ export default function AccountCard() {
               onCancel={() => setDeleting(false)}
               onDeleted={async (wipe) => {
                 if (wipe) return resetAllData();
+                await updateSettings({ sync: null, family: null, serverPush: null });
                 setDeleting(false);
                 setSession(null);
                 setMode('signin');
@@ -234,11 +294,20 @@ export default function AccountCard() {
       )}
 
       <ConfirmDialog
+        open={outWarn}
+        title="ما قدرنا نرفع آخر تعديلاتك"
+        message="يمكن ما فيه إنترنت. لو طلعت الحين، التعديلات اللي ما ارتفعت للسحابة بتضيع من هذا الجهاز."
+        confirmLabel="اطلع على أي حال"
+        danger
+        onConfirm={() => onSignOut(true)}
+        onCancel={() => setOutWarn(false)}
+      />
+      <ConfirmDialog
         open={confirmOut}
         title="تسجيل خروج؟"
-        message="ضماناتك تبقى في هذا الجهاز ومحفوظة في السحابة، بس توقف المزامنة لين تسجّل دخول مرة ثانية."
+        message="ضماناتك محفوظة في السحابة، وبتنشال من هذا الجهاز لين تسجّل دخول مرة ثانية."
         confirmLabel="تسجيل خروج"
-        onConfirm={onSignOut}
+        onConfirm={() => onSignOut()}
         onCancel={() => setConfirmOut(false)}
       />
     </section>

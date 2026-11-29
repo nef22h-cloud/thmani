@@ -2,7 +2,8 @@
 // كميات البيانات صغيرة (ضمانات شخص/عائلة) فالمزامنة الكاملة كل مرة بسيطة وموثوقة.
 
 import { db, uuid } from '../db/db.js';
-import { updateSettings } from '../db/settingsRepo.js';
+import { loadSettings, updateSettings } from '../db/settingsRepo.js';
+import { wipeLocalData } from './localData.js';
 import { planSync, toRemote } from '../lib/syncPlan.js';
 import { imagePath, reconcileFamily } from '../lib/familySync.js';
 import { getCloud, getSession } from './cloud.js';
@@ -27,6 +28,18 @@ async function doSync() {
 
 /** المزامنة نفسها (منفصلة عشان نختبرها بعميل Supabase وهمي) */
 export async function syncWith(sb, uid) {
+  // ننتظر المستخدم يقرر وش يسوي بضمانات أضافها قبل تسجيل الدخول
+  if ((await loadSettings()).sync?.guestPending) return { skipped: true, reason: 'guest-pending' };
+  // بيانات الجهاز لحساب ثاني (دخلنا بحساب مختلف): ما نخلطها، نمسحها (هي محفوظة في حساب صاحبها)
+  const owner = (await loadSettings()).sync?.uid;
+  if (owner && owner !== uid) {
+    suppressHooks = true;
+    try {
+      await wipeLocalData();
+    } finally {
+      suppressHooks = false;
+    }
+  }
 
   // 0) عائلتي الحالية (لو الجدول مو موجود للحين — قبل تشغيل family.sql — نعتبر بدون عائلة)
   let householdId = null;
@@ -103,9 +116,35 @@ export async function syncWith(sb, uid) {
     rows.push(row);
     if (d.kind === 'image') await sb.storage.from(BUCKET).remove([r?.data?.path ?? `${r?.user_id ?? uid}/${d.syncId}`]).catch(() => {});
   }
+  const onConflict = familyEnabled ? 'sync_id' : 'user_id,sync_id';
+  const foreign = new Set(); // سجلات موجودة في السحابة لحساب ثاني (بيانات انخلطت في الجهاز قبل) — نشيلها من الجهاز
   for (let i = 0; i < rows.length; i += 200) {
-    const { error } = await sb.from('records').upsert(rows.slice(i, i + 200), { onConflict: familyEnabled ? 'sync_id' : 'user_id,sync_id' });
-    if (error) throw error;
+    const batch = rows.slice(i, i + 200);
+    const { error } = await sb.from('records').upsert(batch, { onConflict });
+    if (!error) continue;
+    if (!isRlsError(error)) throw error;
+    for (const row of batch) {
+      const { error: e } = await sb.from('records').upsert([row], { onConflict });
+      if (e && isRlsError(e)) foreign.add(row.sync_id);
+      else if (e) throw e;
+    }
+  }
+  if (foreign.size) {
+    suppressHooks = true;
+    try {
+      await db.transaction('rw', db.warranties, db.claims, db.images, async () => {
+        for (const w of await db.warranties.toArray()) {
+          if (!foreign.has(w.syncId)) continue;
+          await db.images.where('warrantyId').equals(w.id).delete();
+          await db.claims.where('warrantyId').equals(w.id).delete();
+          await db.warranties.delete(w.id);
+        }
+        for (const c of await db.claims.toArray()) if (foreign.has(c.syncId)) await db.claims.delete(c.id);
+        for (const im of await db.images.toArray()) if (foreign.has(im.syncId)) await db.images.delete(im.id);
+      });
+    } finally {
+      suppressHooks = false;
+    }
   }
 
   // 4) التنزيل (الصور نحمّلها قبل معاملة قاعدة البيانات)
@@ -155,10 +194,12 @@ export async function syncWith(sb, uid) {
     suppressHooks = false;
   }
 
-  const result = { pushed: rows.length, pulled: plan.pull.length, deleted: plan.pullDeletes.length + family.deleteWarranties.length };
-  await updateSettings({ sync: { lastSyncAt: new Date().toISOString(), lastError: null } });
+  const result = { removedForeign: foreign.size, pushed: rows.length - foreign.size, pulled: plan.pull.length, deleted: plan.pullDeletes.length + family.deleteWarranties.length };
+  await updateSettings({ sync: { lastSyncAt: new Date().toISOString(), lastError: null, uid } });
   return result;
 }
+
+const isRlsError = (e) => e?.code === '42501' || /row-level security|rls/i.test(String(e?.message ?? ''));
 
 // ===== مزامنة تلقائية: بعد أي تعديل (بعد ثواني)، وعند فتح التطبيق والرجوع له، وكل 5 دقائق =====
 
@@ -169,7 +210,9 @@ export function scheduleSync(delay = 4000) {
     syncNow().catch(async (e) => {
       if (e?.message === 'offline') return;
       reportError(e, 'sync');
-      await updateSettings({ sync: { lastSyncAt: null, lastError: String(e?.message ?? e) } }).catch(() => {});
+      // نحافظ على صاحب البيانات (uid) حتى لو فشلت المزامنة
+      const prev = (await loadSettings().catch(() => ({}))).sync ?? {};
+      await updateSettings({ sync: { ...prev, lastError: String(e?.message ?? e) } }).catch(() => {});
     });
   }, delay);
 }

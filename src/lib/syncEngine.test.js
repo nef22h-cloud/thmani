@@ -164,3 +164,57 @@ test('العائلة: مشاركة، تعديل من عضو، إلغاء الم�
   assert.equal(await byName('مكيف B'), undefined, 'ضمان B انشال من A بعد ما طلع');
   assert.ok(await byName('ثلاجة البيت (المطبخ)'), 'ضمان A الخاص باقي');
 });
+
+test('الحسابات: كل حساب ضماناته، وما تنخلط بين حسابين على نفس الجهاز', async () => {
+  const S = makeServer();
+  const A = 'acc-a', B = 'acc-b';
+  const { updateSettings, loadSettings } = await import('../db/settingsRepo.js');
+
+  // A يضيف ويزامن
+  await useDevice(null);
+  await saveWarranty({ ...base, productName: 'ضمان A' });
+  await syncWith(S.client(A), A);
+  assert.equal((await loadSettings()).sync.uid, A, 'الجهاز يعرف إن البيانات لـ A');
+
+  // A أضاف ضمان ثاني وما لحق يزامن (بدون نت مثلاً)
+  await saveWarranty({ ...base, productName: 'ضمان A ما ارتفع' });
+
+  // نفس الجهاز يدخل B (بدون ما يمسح): بيانات A تنشال قبل المزامنة وما ترتفع لـ B
+  await syncWith(S.client(B), B);
+  assert.ok(![...S.records.values()].some((r) => r.data.productName === 'ضمان A ما ارتفع'), 'ضمان A اللي ما ارتفع ما راح لحساب B');
+  assert.equal(await byName('ضمان A'), undefined, 'ضمان A انشال من الجهاز');
+  assert.ok([...S.records.values()].every((r) => r.user_id === A), 'ما انرفع شي باسم B');
+  await saveWarranty({ ...base, productName: 'ضمان B' });
+  await syncWith(S.client(B), B);
+
+  // A يرجع: يشوف ضمانه بس
+  await syncWith(S.client(A), A);
+  assert.ok(await byName('ضمان A'));
+  assert.equal(await byName('ضمان B'), undefined);
+
+  // ضمانات ضيف تنتظر قرار المستخدم: المزامنة ما تلمسها
+  await useDevice(null);
+  await saveWarranty({ ...base, productName: 'ضمان ضيف' });
+  await updateSettings({ sync: { guestPending: true } });
+  const r = await syncWith(S.client(B), B);
+  assert.equal(r.skipped, true);
+  assert.ok(![...S.records.values()].some((x) => x.data.productName === 'ضمان ضيف'), 'ما انرفع قبل القرار');
+});
+
+test('الحسابات: جهاز انخلطت فيه بيانات حساب ثاني (من نسخة قديمة) ← تنشال بدل ما توقف المزامنة', async () => {
+  const S = makeServer();
+  const A = 'old-a', B = 'old-b';
+  const { updateSettings } = await import('../db/settingsRepo.js');
+  await useDevice(null);
+  await saveWarranty({ ...base, productName: 'ضمان A القديم' }, { added: [{ kind: 'invoice', blob: img }] });
+  await syncWith(S.client(A), A);
+  // نسخة قديمة: ما كانت تسجّل صاحب البيانات، ودخل B على نفس البيانات
+  await updateSettings({ sync: null });
+  await saveWarranty({ ...base, productName: 'ضمان B الجديد' });
+  const r = await syncWith(S.client(B), B);
+  assert.ok(r.removedForeign >= 1, 'اكتشف سجلات A');
+  assert.equal(await byName('ضمان A القديم'), undefined, 'ضمان A انشال من جهاز B');
+  assert.ok(await byName('ضمان B الجديد'), 'ضمان B باقي');
+  assert.ok([...S.records.values()].some((x) => x.user_id === B && x.data.productName === 'ضمان B الجديد'), 'ضمان B ارتفع');
+  assert.equal([...S.records.values()].find((x) => x.data.productName === 'ضمان A القديم').user_id, A, 'ضمان A باقي لصاحبه');
+});
