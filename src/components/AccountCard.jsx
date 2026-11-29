@@ -18,6 +18,7 @@ export default function AccountCard() {
   const [info, setInfo] = useState(null);
   const [captcha, setCaptcha] = useState(null);
   const [captchaKey, setCaptchaKey] = useState(0);
+  const [captchaDown, setCaptchaDown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [syncing, setSyncing] = useState(false);
@@ -249,6 +250,7 @@ function DeleteAccountDialog({ email, onCancel, onDeleted }) {
   const [wipe, setWipe] = useState(false);
   const [captcha, setCaptcha] = useState(null);
   const [captchaKey, setCaptchaKey] = useState(0);
+  const [captchaDown, setCaptchaDown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
