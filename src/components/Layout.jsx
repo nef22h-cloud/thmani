@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db.js';
-import { ClaimIcon, HomeIcon, PlusIcon, SettingsIcon } from './Icons.jsx';
+import { ClaimIcon, FamilyIcon, HomeIcon, PlusIcon, SettingsIcon } from './Icons.jsx';
 
 export default function Layout() {
   const { pathname } = useLocation();
@@ -29,16 +29,10 @@ function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      <div className="mx-auto flex max-w-lg items-end px-2">
+      <div className="mx-auto flex max-w-lg items-end px-1">
         <NavLink to="/" end className={item}>
           <HomeIcon />
           الرئيسية
-        </NavLink>
-        <NavLink to="/add" className={item} aria-label="إضافة ضمان">
-          <span className="-my-1 flex size-8 items-center justify-center rounded-full bg-brand-700 text-white dark:bg-brand-600">
-            <PlusIcon className="size-5" />
-          </span>
-          إضافة
         </NavLink>
         <NavLink to="/claims" className={item}>
           <span className="relative">
@@ -50,6 +44,16 @@ function BottomNav() {
             )}
           </span>
           المطالبات
+        </NavLink>
+        <NavLink to="/add" className="-mt-5 flex flex-1 flex-col items-center gap-1 pb-2 text-xs font-medium text-brand-700 dark:text-brand-400" aria-label="إضافة ضمان">
+          <span className="flex size-13 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-brand-700/30 ring-4 ring-white dark:bg-brand-600 dark:ring-slate-900">
+            <PlusIcon className="size-7" />
+          </span>
+          إضافة
+        </NavLink>
+        <NavLink to="/family" className={item}>
+          <FamilyIcon />
+          العائلة
         </NavLink>
         <NavLink to="/settings" className={item}>
           <SettingsIcon />

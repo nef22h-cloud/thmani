@@ -13,6 +13,7 @@ import ClaimForm from './pages/ClaimForm.jsx';
 import Privacy from './pages/Privacy.jsx';
 import Feedback from './pages/Feedback.jsx';
 import Terms from './pages/Terms.jsx';
+import Family from './pages/Family.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="w/:id/claims/new" element={<ClaimForm />} />
         <Route path="claims" element={<Claims />} />
         <Route path="claims/:cid" element={<ClaimForm />} />
+        <Route path="family" element={<Family />} />
         <Route path="settings" element={<Settings />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="feedback" element={<Feedback />} />

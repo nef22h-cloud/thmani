@@ -34,3 +34,4 @@ export const CloudIcon = I(<><path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.
 export const LockIcon = I(<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>);
 export const FingerprintIcon = I(<><path d="M12 10a2 2 0 0 0-2 2c0 1-.1 2.5-.26 4" /><path d="M14 13.1c0 2.4 0 6.4-1 8.9" /><path d="M17.3 21c.12-.6.43-2.3.5-3" /><path d="M2 12a10 10 0 0 1 18-6" /><path d="M21.8 16c.2-2 .13-5.35 0-6" /><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" /><path d="M8.65 22c.21-.66.45-1.32.57-2" /><path d="M9 6.8a6 6 0 0 1 9 5.2v2" /></>);
 export const DeleteKeyIcon = I(<><path d="M20 6H9l-6 6 6 6h11z" /><path d="m12 9 6 6M18 9l-6 6" /></>);
+export const FamilyIcon = I(<><path d="M3 11.5 12 4l9 7.5" /><path d="M5 10v10h14V10" /><circle cx="12" cy="13" r="2" /><path d="M8.5 20a3.5 3.5 0 0 1 7 0" /></>);

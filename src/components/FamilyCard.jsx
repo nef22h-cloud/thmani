@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createFamily, getFamily, joinFamily, leaveFamily, regenerateInviteCode, removeMember } from '../services/family.js';
 import { getSession, hasStoredSession } from '../services/cloud.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { useSettings } from '../hooks/useSettings.jsx';
 
 const APP_LINK = 'https://nef22h-cloud.github.io/thmani/';
 
@@ -26,9 +28,16 @@ export default function FamilyCard() {
       setState(/PGRST205|household/.test(`${e?.code} ${e?.message}`) ? 'unavailable' : 'ready');
     }
   }
+  // نعيد التحميل مع أي تغيّر في الحساب: تسجيل خروج (sync يصير فاضي)، دخول، أو حساب ثاني
+  const { settings, ready } = useSettings();
+  const accountKey = settings.sync?.uid ?? (settings.sync ? 'pending' : 'none');
   useEffect(() => {
+    if (!ready) return;
+    setFamily(null);
+    setState('loading');
     load();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, accountKey]);
 
   const run = async (fn, okMsg) => {
     setBusy(true);
@@ -72,7 +81,11 @@ export default function FamilyCard() {
         </div>
       </div>
 
-      {state === 'signedOut' && <p className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">سجّل دخول فوق أول عشان تقدر تسوي عائلة أو تنضم لها.</p>}
+      {state === 'signedOut' && (
+        <p className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
+          سجّل دخول من <Link to="/settings" className="font-medium text-brand-700 underline dark:text-brand-400">الإعدادات ← الحساب والمزامنة</Link> عشان تسوي عائلة أو تنضم لها.
+        </p>
+      )}
       {state === 'unavailable' && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">ميزة العائلة تحتاج تفعيل في السيرفر (ملف family.sql).</p>}
 
       {state === 'ready' && !family && (
