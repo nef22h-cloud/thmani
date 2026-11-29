@@ -4,6 +4,7 @@ import { consumeAuthRedirect, deleteAccount, getSession, hasStoredSession, onAut
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { disableServerPush } from '../services/serverPush.js';
 import { CloudIcon } from './Icons.jsx';
+import Captcha, { captchaEnabled } from './Captcha.jsx';
 import { Link } from 'react-router-dom';
 import { resetAllData } from '../services/lock.js';
 
@@ -15,6 +16,8 @@ export default function AccountCard() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [info, setInfo] = useState(null);
+  const [captcha, setCaptcha] = useState(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [syncing, setSyncing] = useState(false);
@@ -51,17 +54,17 @@ export default function AccountCard() {
     const mail = email.trim().toLowerCase();
     setBusy(true);
     try {
-      if (mode === 'signin') await afterLogin(await signIn(mail, password));
+      if (mode === 'signin') await afterLogin(await signIn(mail, password, captcha));
       else if (mode === 'signup') {
         if (password.length < 8) throw new Error('كلمة السر لازم تكون 8 حروف أو أكثر.');
-        const r = await signUp(mail, password);
+        const r = await signUp(mail, password, captcha);
         if (r.session) await afterLogin(r.session);
         else {
           setInfo('أرسلنا لك إيميل تأكيد. اضغط الرابط اللي فيه، وبعدها ارجع هنا وسجّل دخول.');
           setMode('signin');
         }
       } else if (mode === 'forgot') {
-        await sendPasswordReset(mail);
+        await sendPasswordReset(mail, captcha);
         setInfo('أرسلنا لك رابط. افتحه واختر كلمة سر جديدة، وبعدها سجّل دخول بها هنا.');
         setMode('signin');
       } else if (mode === 'newPassword') {
@@ -75,6 +78,11 @@ export default function AccountCard() {
       setError(err.message);
     } finally {
       setBusy(false);
+      // رمز التحقق يُستخدم مرة وحدة
+      if (captchaEnabled) {
+        setCaptcha(null);
+        setCaptchaKey((k) => k + 1);
+      }
     }
   }
 
@@ -193,14 +201,19 @@ export default function AccountCard() {
               aria-label="كلمة السر"
             />
           )}
+          {mode !== 'newPassword' && <Captcha key={captchaKey} onToken={setCaptcha} />}
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           {info && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">{info}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={busy || (mode !== 'newPassword' && !email.includes('@')) || (mode !== 'forgot' && !password)}>
+          <button type="submit" className="btn-primary w-full" disabled={busy || (mode !== 'newPassword' && !email.includes('@')) || (mode !== 'forgot' && !password) || (captchaEnabled && mode !== 'newPassword' && !captcha)}>
             {busy ? 'لحظة…' : { signin: 'دخول', signup: 'سجّل حساب', forgot: 'أرسل رابط استرجاع', newPassword: 'حفظ كلمة السر' }[mode]}
           </button>
           {mode === 'signup' && (
             <p className="text-center text-xs text-slate-500 dark:text-slate-400">
               بالتسجيل توافق على{' '}
+              <Link to="/terms" className="font-medium text-brand-700 underline dark:text-brand-400">
+                شروط الاستخدام
+              </Link>{' '}
+              و
               <Link to="/privacy" className="font-medium text-brand-700 underline dark:text-brand-400">
                 سياسة الخصوصية
               </Link>
@@ -234,6 +247,8 @@ export default function AccountCard() {
 function DeleteAccountDialog({ email, onCancel, onDeleted }) {
   const [password, setPassword] = useState('');
   const [wipe, setWipe] = useState(false);
+  const [captcha, setCaptcha] = useState(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -243,11 +258,13 @@ function DeleteAccountDialog({ email, onCancel, onDeleted }) {
     setError(null);
     try {
       await disableServerPush().catch(() => {});
-      await deleteAccount(password);
+      await deleteAccount(password, captcha);
       await onDeleted(wipe);
     } catch (err) {
       setError(err.message);
       setBusy(false);
+      setCaptcha(null);
+      setCaptchaKey((k) => k + 1);
     }
   }
 
@@ -263,12 +280,13 @@ function DeleteAccountDialog({ email, onCancel, onDeleted }) {
           <input type="checkbox" className="mt-0.5 size-5 accent-red-600" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
           <span>امسح بياناتي من هذا الجهاز بعد (لو ما اخترته، تبقى ضماناتك في الجوال بدون مزامنة)</span>
         </label>
+        <Captcha key={captchaKey} onToken={setCaptcha} />
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="grid grid-cols-2 gap-3">
           <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
             إلغاء
           </button>
-          <button type="submit" className="btn bg-red-600 text-white" disabled={busy || !password}>
+          <button type="submit" className="btn bg-red-600 text-white" disabled={busy || !password || (captchaEnabled && !captcha)}>
             {busy ? 'نحذف…' : 'احذف حسابي'}
           </button>
         </div>

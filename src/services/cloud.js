@@ -4,6 +4,8 @@
 export const SUPABASE_URL = 'https://dxadqbjafugjiwmmamoa.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_cYU4egLmWqOjxKEscMgFCA_t-rZdtv6';
 const STORAGE_KEY = 'damani-auth';
+/** مفتاح Cloudflare Turnstile العام (فاضي = بدون Captcha) */
+export const TURNSTILE_SITE_KEY = '';
 
 let clientPromise;
 /** نحمّل المكتبة عند الحاجة بس (ما تثقّل فتح التطبيق) */
@@ -35,26 +37,26 @@ export async function getSession() {
 const APP_URL = new URL(import.meta.env.BASE_URL, location.origin).href;
 
 /** حساب جديد. يرجع { session } لو دخل مباشرة، أو { needsConfirm: true } لو لازم يأكد الإيميل */
-export async function signUp(email, password) {
+export async function signUp(email, password, captchaToken) {
   const sb = await getCloud();
-  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${APP_URL}settings` } });
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${APP_URL}settings`, captchaToken } });
   if (error) throw friendly(error);
   // إيميل مسجّل من قبل: Supabase يرجع مستخدم بدون هويات
   if (data.user && !data.user.identities?.length) throw new Error('هذا الإيميل مسجّل من قبل. اختر "عندي حساب".');
   return data.session ? { session: data.session } : { needsConfirm: true };
 }
 
-export async function signIn(email, password) {
+export async function signIn(email, password, captchaToken) {
   const sb = await getCloud();
-  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  const { data, error } = await sb.auth.signInWithPassword({ email, password, options: { captchaToken } });
   if (error) throw friendly(error);
   return data.session;
 }
 
 /** رابط إعادة تعيين كلمة السر (يفتح التطبيق على صفحة كلمة سر جديدة) */
-export async function sendPasswordReset(email) {
+export async function sendPasswordReset(email, captchaToken) {
   const sb = await getCloud();
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${APP_URL}settings` });
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${APP_URL}settings`, captchaToken });
   if (error) throw friendly(error);
 }
 
@@ -96,7 +98,9 @@ export async function onAuthChange(cb) {
 function friendly(error) {
   const m = String(error?.message ?? '');
   const e = new Error(
-    /sending .*email|error sending/i.test(m)
+    /captcha/i.test(m)
+      ? 'ما اكتمل التحقق إنك إنسان. انتظر ثانية وحاول مرة ثانية.'
+      : /sending .*email|error sending/i.test(m)
       ? 'ما قدرنا نرسل الإيميل الحين (مشكلة في خدمة الإيميل). حاول بعد شوي.'
       : /invalid login credentials/i.test(m)
       ? 'الإيميل أو كلمة السر غلط.'
@@ -121,12 +125,12 @@ function friendly(error) {
 /**
  * حذف الحساب نهائياً: نتأكد من كلمة السر، نحذف الصور من التخزين، وبعدين الحساب وكل سجلاته.
  */
-export async function deleteAccount(password) {
+export async function deleteAccount(password, captchaToken) {
   const sb = await getCloud();
   const { data: s } = await sb.auth.getSession();
   const user = s.session?.user;
   if (!user) throw new Error('لازم تكون مسجّل دخول.');
-  const { error: authError } = await sb.auth.signInWithPassword({ email: user.email, password });
+  const { error: authError } = await sb.auth.signInWithPassword({ email: user.email, password, options: { captchaToken } });
   if (authError) throw new Error('كلمة السر غلط.');
   // الصور (التخزين ما ينحذف تلقائياً مع الحساب)
   for (;;) {

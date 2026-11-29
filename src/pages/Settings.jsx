@@ -122,6 +122,9 @@ export default function Settings() {
           <Link to="/privacy" className="flex items-center justify-between px-4 py-3.5 font-medium active:bg-slate-50 dark:active:bg-slate-800/50">
             سياسة الخصوصية <span className="text-slate-400">‹</span>
           </Link>
+          <Link to="/terms" className="flex items-center justify-between px-4 py-3.5 font-medium active:bg-slate-50 dark:active:bg-slate-800/50">
+            شروط الاستخدام <span className="text-slate-400">‹</span>
+          </Link>
         </section>
 
         <p className="pb-4 text-center text-xs text-slate-400">ضماني · الإصدار 1.0 · بياناتك محفوظة على جهازك فقط</p>

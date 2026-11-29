@@ -12,6 +12,7 @@ import Claims from './pages/Claims.jsx';
 import ClaimForm from './pages/ClaimForm.jsx';
 import Privacy from './pages/Privacy.jsx';
 import Feedback from './pages/Feedback.jsx';
+import Terms from './pages/Terms.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="feedback" element={<Feedback />} />
+        <Route path="terms" element={<Terms />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

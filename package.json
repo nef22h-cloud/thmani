@@ -1,7 +1,7 @@
 {
   "name": "damani",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "ضماني - احفظ فواتيرك وضماناتك وتنبّه قبل انتهائها",
   "type": "module",
   "scripts": {

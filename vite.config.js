@@ -6,7 +6,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 // مسار الموقع: '/' افتراضياً، و '/thmani/' على GitHub Pages (يتحدد من BASE_PATH وقت البناء)
 const base = process.env.BASE_PATH || '/';
 
+import pkg from './package.json' with { type: 'json' };
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   base,
   plugins: [
     react(),

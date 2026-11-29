@@ -5,6 +5,7 @@ import { db, uuid } from '../db/db.js';
 import { updateSettings } from '../db/settingsRepo.js';
 import { planSync, toRemote } from '../lib/syncPlan.js';
 import { getCloud, getSession } from './cloud.js';
+import { reportError } from './errorReport.js';
 
 const BUCKET = 'images';
 let running = null;
@@ -113,7 +114,9 @@ export function scheduleSync(delay = 4000) {
   clearTimeout(timer);
   timer = setTimeout(() => {
     syncNow().catch(async (e) => {
-      if (e?.message !== 'offline') await updateSettings({ sync: { lastSyncAt: null, lastError: String(e?.message ?? e) } }).catch(() => {});
+      if (e?.message === 'offline') return;
+      reportError(e, 'sync');
+      await updateSettings({ sync: { lastSyncAt: null, lastError: String(e?.message ?? e) } }).catch(() => {});
     });
   }, delay);
 }
