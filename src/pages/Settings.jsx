@@ -127,7 +127,7 @@ export default function Settings() {
           </Link>
         </section>
 
-        <p className="pb-4 text-center text-xs text-slate-400">ضماني · الإصدار 1.0 · بياناتك محفوظة على جهازك فقط</p>
+        <p className="pb-4 text-center text-xs text-slate-400">ضماني · الإصدار {__APP_VERSION__} ({__BUILD_TIME__})</p>
       </div>
     </>
   );
