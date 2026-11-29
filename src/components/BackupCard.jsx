@@ -6,6 +6,7 @@ import { BackupError } from '../lib/backup.js';
 import { formatDate } from '../lib/dates.js';
 import { createBackupFile, exportWarrantiesCsv, markBackupDone, PasswordNeeded, readBackupFile, restoreBackup, saveBackupFile } from '../services/backup.js';
 import { WrongPasswordError } from '../lib/backupCrypto.js';
+import { hasStoredSession } from '../services/cloud.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import Toast from './Toast.jsx';
 import { DownloadIcon, FileIcon, LockIcon, UploadIcon } from './Icons.jsx';
@@ -19,6 +20,7 @@ export default function BackupCard() {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [toast, setToast] = useState(null);
   const [protect, setProtect] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [pw, setPw] = useState({ a: '', b: '' });
   const [pwError, setPwError] = useState(null);
   const [askPw, setAskPw] = useState(null); // ملف مشفّر ينتظر كلمة السر
@@ -97,13 +99,29 @@ export default function BackupCard() {
   }
 
   const hasData = (counts?.warranties ?? 0) > 0;
+  // مسجّل ومتزامن: السحابة هي النسخة الأساسية، والنسخة اليدوية خيار إضافي
+  const inCloud = hasStoredSession() && Boolean(settings.sync?.lastSyncAt);
+
+  if (inCloud && !expanded) {
+    return (
+      <section className="card space-y-3 p-4">
+        <h2 className="font-bold">النسخة الاحتياطية</h2>
+        <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">✓ بياناتك محفوظة في السحابة تلقائياً مع كل تعديل.</p>
+        <button type="button" className="flex w-full items-center justify-between text-sm font-medium text-brand-700 dark:text-brand-400" onClick={() => setExpanded(true)}>
+          نسخة يدوية، استرجاع، وتصدير Excel <span aria-hidden>⌄</span>
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className="card space-y-4 p-4">
       <div>
-        <h2 className="font-bold">النسخة الاحتياطية</h2>
+        <h2 className="font-bold">{inCloud ? 'نسخة يدوية (اختياري)' : 'النسخة الاحتياطية'}</h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          بياناتك محفوظة في هذا الجهاز بس. خذ نسخة واحفظها في الملفات أو iCloud، عشان لو غيّرت جوالك أو انمسحت بيانات المتصفح ترجّعها.
+          {inCloud
+            ? 'السحابة تحفظ بياناتك تلقائياً. النسخة اليدوية ملف تحتفظ فيه بنفسك، ويفيدك لو حذفت شي بالغلط (لأن الحذف يتزامن لكل أجهزتك).'
+            : 'بياناتك محفوظة في هذا الجهاز بس. خذ نسخة واحفظها في الملفات أو Google Drive أو iCloud، عشان لو غيّرت جوالك أو انمسحت بيانات المتصفح ترجّعها. أو سجّل دخول عشان تنحفظ في السحابة تلقائياً.'}
         </p>
       </div>
 

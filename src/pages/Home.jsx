@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { listWarranties } from '../db/warrantyRepo.js';
 import { useSettings } from '../hooks/useSettings.jsx';
 import { needsBackupReminder } from '../lib/backup.js';
+import { hasStoredSession } from '../services/cloud.js';
 import { CATEGORIES, STATUS_LABELS } from '../lib/constants.js';
 import { formatMoney } from '../lib/format.js';
 import { getStatus, sortByExpiry, summarize } from '../lib/warranty.js';
@@ -32,13 +33,15 @@ export default function Home() {
 
   const showBackupReminder = useMemo(
     () =>
+      // المسجّلين بياناتهم في السحابة، فما نذكّرهم بالنسخة اليدوية
+      !(hasStoredSession() && settings.sync?.lastSyncAt) &&
       needsBackupReminder({
         count: warranties?.length ?? 0,
         lastBackupAt: settings.lastBackupAt,
         dismissedAt: settings.backupReminderDismissedAt,
         lastChangeAt: (warranties ?? []).reduce((m, w) => (w.updatedAt > m ? w.updatedAt : m), ''),
       }),
-    [warranties, settings.lastBackupAt, settings.backupReminderDismissedAt]
+    [warranties, settings.lastBackupAt, settings.backupReminderDismissedAt, settings.sync?.lastSyncAt]
   );
 
   if (warranties === undefined) return null; // يحمّل
