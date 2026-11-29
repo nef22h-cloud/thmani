@@ -5,7 +5,7 @@ export const SUPABASE_URL = 'https://dxadqbjafugjiwmmamoa.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_cYU4egLmWqOjxKEscMgFCA_t-rZdtv6';
 const STORAGE_KEY = 'damani-auth';
 /** مفتاح Cloudflare Turnstile العام (فاضي = بدون Captcha) */
-export const TURNSTILE_SITE_KEY = '';
+export const TURNSTILE_SITE_KEY = '0x4AAAAAAGYu5HZoCccT0gwl';
 
 let clientPromise;
 /** نحمّل المكتبة عند الحاجة بس (ما تثقّل فتح التطبيق) */
