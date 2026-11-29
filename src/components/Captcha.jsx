@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { TURNSTILE_SITE_KEY } from '../services/cloud.js';
 
-// Cloudflare Turnstile: تحقق إنك إنسان (غالباً بدون ما تسوي شي). يشتغل بس لو فيه مفتاح.
+// Cloudflare Turnstile: تحقق إنك إنسان بالخلفية (المستخدم ما يشوف شي غالباً). يشتغل بس لو فيه مفتاح.
 let scriptPromise;
 function loadScript() {
   scriptPromise ??= new Promise((resolve, reject) => {
@@ -38,6 +38,8 @@ export default function Captcha({ onToken, onUnavailable }) {
           language: 'ar',
           theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
           size: 'flexible',
+          // مخفي: يتحقق بالخلفية، وما يطلع للمستخدم إلا لو Cloudflare شك إنه برنامج آلي
+          appearance: 'interaction-only',
           callback: (t) => {
             clearTimeout(timer);
             onToken(t);
@@ -63,5 +65,5 @@ export default function Captcha({ onToken, onUnavailable }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!captchaEnabled) return null;
-  return <div ref={ref} className="min-h-[65px]" />;
+  return <div ref={ref} />;
 }
