@@ -39,3 +39,9 @@ drop policy if exists "own images" on storage.objects;
 create policy "own images" on storage.objects
   for all using (bucket_id = 'images' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- الصلاحيات: المشاريع الجديدة ما تعطي الجداول وصول تلقائي للـ API.
+-- نعطي المستخدم المسجّل بس (authenticated)، والحماية الفعلية من سياسات RLS فوق.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.records to authenticated;
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
