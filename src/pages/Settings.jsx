@@ -129,7 +129,7 @@ export default function Settings() {
           </Link>
         </section>
 
-        <p className="pb-4 text-center text-xs text-slate-400">ضماني · الإصدار {__APP_VERSION__} ({__BUILD_TIME__})</p>
+        <p className="pb-4 text-center text-xs text-slate-400">ضماني · الإصدار {__APP_VERSION__} ({new Date(__BUILD_TIME__).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })})</p>
       </div>
     </>
   );
