@@ -56,7 +56,7 @@ export default function FamilyCard() {
   };
 
   async function share() {
-    const text = `انضم لعائلتنا في تطبيق ضماني عشان نشوف ضمانات البيت مع بعض 🏠\n1) افتح التطبيق: ${APP_LINK}\n2) سجّل حساب\n3) الإعدادات ← العائلة ← انضم بكود: ${family.inviteCode}`;
+    const text = `انضم لعائلتنا في تطبيق ضماني عشان نشوف ضمانات البيت مع بعض 🏠\n1) افتح التطبيق: ${APP_LINK}\n2) سجّل حساب\n3) تبويب «العائلة» تحت ← انضم بكود: ${family.inviteCode}`;
     try {
       if (navigator.share) await navigator.share({ title: 'دعوة لعائلة ضماني', text });
       else {

@@ -22,6 +22,15 @@ export function markOnboarded() {
   }
 }
 
+// ملاحظة الآيفون تظهر بس على آيفون/آيباد وقبل التثبيت على الشاشة الرئيسية
+const iosNotInstalled = () => {
+  try {
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone;
+  } catch {
+    return false;
+  }
+};
+
 const SLIDES = [
   {
     icon: CameraIcon,
@@ -82,7 +91,7 @@ export default function Onboarding({ onDone }) {
           </div>
           <h2 className="text-2xl font-extrabold">{s.title}</h2>
           <p className="mt-3 text-lg leading-relaxed text-slate-600 dark:text-slate-300">{s.text}</p>
-          {s.note && <p className="mt-4 rounded-2xl bg-mint/70 px-4 py-2.5 text-sm text-brand-700 dark:bg-emerald-950/40 dark:text-emerald-300">{s.note}</p>}
+          {s.note && iosNotInstalled() && <p className="mt-4 rounded-2xl bg-mint/70 px-4 py-2.5 text-sm text-brand-700 dark:bg-emerald-950/40 dark:text-emerald-300">{s.note}</p>}
         </div>
 
         <div className="mb-6 flex justify-center gap-2" aria-hidden>
