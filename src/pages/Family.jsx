@@ -22,7 +22,7 @@ export default function Family() {
           <section className="space-y-3">
             <h2 className="font-bold">ضمانات البيت ({shared.length})</h2>
             {shared.length === 0 ? (
-              <p className="card p-4 text-sm text-slate-500 dark:text-slate-400">ما فيه ضمانات مشتركة للحين. افتح أي ضمان ← تعديل ← فعّل «🏠 شارك مع العائلة».</p>
+              <p className="card p-4 text-sm text-slate-500 dark:text-slate-400">ما فيه ضمانات مشتركة للحين. افتح أي ضمان ← تعديل ← فعّل «شارك مع العائلة».</p>
             ) : (
               shared.map((w) => <WarrantyCard key={w.id} warranty={w} settings={settings} />)
             )}

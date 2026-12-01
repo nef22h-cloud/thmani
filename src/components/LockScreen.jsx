@@ -73,10 +73,10 @@ export default function LockScreen({ lock, onUnlock }) {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-50 px-6 dark:bg-slate-950" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <span className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-brand-700 text-white dark:bg-brand-600">
+      <span className="mb-5 flex size-20 rotate-[-6deg] items-center justify-center rounded-[28px] bg-butter text-[#6b4e00] dark:bg-amber-950/50 dark:text-amber-300">
         <LockIcon className="size-8" />
       </span>
-      <h1 className="text-2xl font-bold">ضماني مقفل</h1>
+      <h1 className="text-2xl font-extrabold">ضماني مقفل</h1>
       <p className="mt-1 mb-8 text-slate-500 dark:text-slate-400">{waitSec ? `حاول بعد ${waitSec} ثانية` : 'أدخل الرمز'}</p>
       <PinPad
         key={errorKey}

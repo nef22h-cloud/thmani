@@ -11,7 +11,9 @@ export default function Layout() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
       <main className={hideNav ? 'pb-8' : 'pb-32'}>
-        <Outlet />
+        <div key={pathname} className="page-in">
+          <Outlet />
+        </div>
       </main>
       {!hideNav && <BottomNav />}
     </div>

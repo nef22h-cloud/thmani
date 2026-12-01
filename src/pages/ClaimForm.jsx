@@ -16,7 +16,7 @@ import { toISODate, today } from '../lib/dates.js';
 
 const TONES = {
   amber: 'bg-amber-500 ring-amber-500',
-  sky: 'bg-sky-600 ring-sky-600',
+  sky: 'bg-[#6d4fc4] ring-[#6d4fc4]',
   emerald: 'bg-emerald-600 ring-emerald-600',
   red: 'bg-red-600 ring-red-600',
 };

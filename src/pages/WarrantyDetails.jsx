@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import PageHeader from '../components/PageHeader.jsx';
 import ProgressRing from '../components/ProgressRing.jsx';
@@ -8,6 +8,7 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import Thumb from '../components/Thumb.jsx';
 import ImageViewer from '../components/ImageViewer.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import Celebration from '../components/Celebration.jsx';
 import { remainingText } from '../components/WarrantyCard.jsx';
 import { ClaimIcon, EditIcon, FileIcon, PhoneIcon, ShareIcon, TrashIcon } from '../components/Icons.jsx';
 import NotFound from './NotFound.jsx';
@@ -33,6 +34,12 @@ export default function WarrantyDetails() {
   const [viewing, setViewing] = useState(null);
   const [confirm, setConfirm] = useState(null); // 'delete' | 'unclaim'
   const [pdfBusy, setPdfBusy] = useState(false);
+  const location = useLocation();
+  const [celebrate, setCelebrate] = useState(() => Boolean(location.state?.celebrate));
+  // نمسح الحالة من السجل عشان التحديث ما يعيد الاحتفال
+  useEffect(() => {
+    if (location.state?.celebrate) navigate(location.pathname, { replace: true, state: null });
+  }, [location.state, location.pathname, navigate]);
 
   if (w === undefined) return null;
   if (w === null) return <NotFound message="الضمان غير موجود" />;
@@ -96,6 +103,7 @@ export default function WarrantyDetails() {
 
   return (
     <>
+      {celebrate && <Celebration onClose={() => setCelebrate(false)} />}
       <PageHeader
         title="تفاصيل الضمان"
         back

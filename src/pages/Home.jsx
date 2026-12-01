@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { listWarranties } from '../db/warrantyRepo.js';
@@ -10,6 +10,7 @@ import { formatMoney } from '../lib/format.js';
 import { daysUntil, getStatus, sortByExpiry, summarize } from '../lib/warranty.js';
 import WarrantyCard from '../components/WarrantyCard.jsx';
 import ProductThumb from '../components/ProductThumb.jsx';
+import Onboarding, { needsOnboarding, markOnboarded } from '../components/Onboarding.jsx';
 import { daysLabel } from '../lib/dates.js';
 import { CloudIcon, SearchIcon, ShieldIcon, XIcon } from '../components/Icons.jsx';
 
@@ -19,6 +20,15 @@ export default function Home() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [category, setCategory] = useState('all');
+  const [onboarding, setOnboarding] = useState(needsOnboarding);
+  const signedIn = hasStoredSession();
+  // المستخدمين الحاليين (عندهم ضمانات أو حساب) ما يشوفون الترحيب أبداً
+  useEffect(() => {
+    if (onboarding && (signedIn || warranties?.length)) {
+      markOnboarded();
+      setOnboarding(false);
+    }
+  }, [onboarding, signedIn, warranties]);
 
   const summary = useMemo(() => summarize(warranties ?? [], settings), [warranties, settings]);
 
@@ -49,6 +59,7 @@ export default function Home() {
   );
 
   if (warranties === undefined) return null; // يحمّل
+  if (onboarding && !signedIn && warranties.length === 0) return <Onboarding onDone={() => setOnboarding(false)} />;
 
   return (
     <div className="px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1rem)' }}>
@@ -208,10 +219,13 @@ function Chip({ active, children, ...props }) {
 function EmptyState() {
   return (
     <div className="card mt-6 flex flex-col items-center px-6 py-10 text-center">
-      <div className="flex size-16 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
-        <ShieldIcon className="size-8" />
+      <div className="relative">
+        <span className="absolute -inset-3 rounded-full bg-butter/50 dark:bg-amber-950/30" aria-hidden />
+        <span className="relative flex size-20 rotate-[-6deg] items-center justify-center rounded-[28px] bg-mint text-brand-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <ShieldIcon className="size-10" />
+        </span>
       </div>
-      <h2 className="mt-4 text-lg font-bold">ما أضفت أي ضمان للحين</h2>
+      <h2 className="mt-6 text-xl font-extrabold">ما أضفت أي ضمان للحين</h2>
       <p className="mt-1 text-slate-500 dark:text-slate-400">
         أضف أول فاتورة، وضماني بيحسب لك المدة وينبهك قبل ما ينتهي الضمان.
       </p>

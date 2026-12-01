@@ -38,7 +38,7 @@ export default function PinPad({ length = 4, onComplete, error, disabled, extraK
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const key = 'flex h-16 items-center justify-center rounded-full text-2xl font-semibold active:bg-slate-200 disabled:opacity-40 dark:active:bg-slate-800';
+  const key = 'flex h-16 items-center justify-center rounded-full bg-white text-2xl font-bold shadow-[0_2px_8px_rgba(43,33,24,0.06)] active:bg-slate-200 dark:bg-slate-900 disabled:opacity-40 dark:active:bg-slate-800';
   return (
     <div className="mx-auto w-full max-w-xs">
       <div className={`mb-3 flex justify-center gap-4 ${shake ? 'animate-[pin-shake_0.4s]' : ''}`} dir="ltr" aria-label={`أدخلت ${pin.length} من ${length}`}>

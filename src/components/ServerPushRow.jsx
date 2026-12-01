@@ -37,16 +37,16 @@ export default function ServerPushRow() {
     }
   }
 
-  const box = 'rounded-xl p-3 text-sm';
+  const box = 'rounded-2xl p-3 text-sm';
   if (state === 'checking') return null;
   if (state === 'unsupported')
     return <p className={`${box} bg-slate-50 text-slate-600 dark:bg-slate-800/50 dark:text-slate-300`}>تنبيهات السيرفر تحتاج التطبيق مثبّت على الشاشة الرئيسية (iOS 16.4 أو أحدث).</p>;
   if (state === 'signedOut')
-    return <p className={`${box} bg-sky-50 text-sky-900 dark:bg-sky-950/40 dark:text-sky-100`}>سجّل دخول (فوق في «الحساب والمزامنة») عشان توصلك التنبيهات في وقتها حتى والتطبيق مسكّر.</p>;
+    return <p className={`${box} bg-butter/60 text-ink dark:bg-amber-950/30 dark:text-amber-50`}>سجّل دخول (فوق في «الحساب والمزامنة») عشان توصلك التنبيهات في وقتها حتى والتطبيق مسكّر.</p>;
   if (state === 'error' && !active)
     return <p className={`${box} bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100`}>تنبيهات السيرفر ما تشتغل للحين، فالتنبيهات توصلك لما تفتح التطبيق.</p>;
   return (
-    <div className={`${box} space-y-2 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100`}>
+    <div className={`${box} space-y-2 bg-mint text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100`}>
       <p className="font-medium">✓ التنبيهات توصلك من السيرفر كل يوم الساعة 9 الصبح، حتى والتطبيق مسكّر</p>
       <button type="button" className="font-semibold text-emerald-800 underline underline-offset-4 dark:text-emerald-200" onClick={test}>
         جرّب إشعار من السيرفر

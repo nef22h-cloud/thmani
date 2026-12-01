@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { clearDraft, peekDraft } from '../services/draft.js';
 import PageHeader from '../components/PageHeader.jsx';
@@ -6,7 +6,7 @@ import ImagePicker from '../components/ImagePicker.jsx';
 import CameraScanner from '../components/CameraScanner.jsx';
 import CategoryIcon from '../components/CategoryIcon.jsx';
 import Toast from '../components/Toast.jsx';
-import { QrIcon, XIcon } from '../components/Icons.jsx';
+import { FamilyIcon, QrIcon, XIcon } from '../components/Icons.jsx';
 import { decodeZatcaQR } from '../lib/zatca.js';
 import { zatcaToPrefill } from '../lib/prefill.js';
 import { guessCategory } from '../lib/invoiceParser.js';
@@ -15,6 +15,7 @@ import { ownerName } from '../services/family.js';
 import { QR_FORMATS } from '../services/scanner.js';
 import NotFound from './NotFound.jsx';
 import { getImages, getWarranty, saveWarranty } from '../db/warrantyRepo.js';
+import { db } from '../db/db.js';
 import { useSettings } from '../hooks/useSettings.jsx';
 import { CATEGORIES, EXTRA_PARTS } from '../lib/constants.js';
 import { formatDate, toISODate, today } from '../lib/dates.js';
@@ -64,6 +65,11 @@ export default function WarrantyForm() {
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const { settings } = useSettings();
+  // هل هذا أول ضمان؟ نحسبها من البداية (قبل ما تنحفظ أصناف الفاتورة المتعددة)
+  const firstEver = useRef(false);
+  useEffect(() => {
+    if (!isEdit) db.warranties.count().then((n) => (firstEver.current = n === 0));
+  }, [isEdit]);
 
   // بيانات جاية من شاشات المسح (QR / باركود / OCR)
   const [draft] = useState(() => (isEdit ? null : peekDraft()));
@@ -184,7 +190,7 @@ export default function WarrantyForm() {
           return;
         }
       }
-      navigate(`/w/${newId}`, { replace: true });
+      navigate(`/w/${newId}`, { replace: true, state: !isEdit && firstEver.current ? { celebrate: true } : null });
     } catch (err) {
       console.error(err);
       alert('صار خطأ أثناء الحفظ، حاول مرة ثانية.');
@@ -505,7 +511,7 @@ function FamilyShare({ form, family, onChange }) {
   if (other) {
     return (
       <p className="card flex items-center gap-2 p-4 text-sm">
-        <span aria-hidden>🏠</span> مشترك مع العائلة · أضافه <strong dir="ltr">{other}</strong>
+        <FamilyIcon className="size-5 shrink-0 text-[#5b3fb0] dark:text-violet-300" /> مشترك مع العائلة · أضافه <strong dir="ltr">{other}</strong>
       </p>
     );
   }
@@ -513,7 +519,7 @@ function FamilyShare({ form, family, onChange }) {
   return (
     <label className="card flex cursor-pointer items-center justify-between gap-4 p-4">
       <span>
-        <span className="block font-medium">🏠 شارك مع العائلة</span>
+        <span className="flex items-center gap-1.5 font-bold"><FamilyIcon className="size-5 text-[#5b3fb0] dark:text-violet-300" /> شارك مع العائلة</span>
         <span className="mt-0.5 block text-sm text-slate-500 dark:text-slate-400">
           {family ? `يشوفه أهل «${family.name}» ويقدرون يعدّلونه وتوصلهم تنبيهاته` : 'طلعت من العائلة. الضمان بيرجع خاص.'}
         </span>

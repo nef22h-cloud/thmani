@@ -42,10 +42,10 @@ export default function Claims() {
       <div className="space-y-4 px-4">
         {claims.length === 0 ? (
           <div className="card flex flex-col items-center px-6 py-10 text-center">
-            <span className="mb-3 flex size-16 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
-              <ClaimIcon className="size-8 text-slate-400" />
+            <span className="mb-5 flex size-20 rotate-[-6deg] items-center justify-center rounded-[28px] bg-lilac text-[#5b3fb0] dark:bg-violet-950/60 dark:text-violet-300">
+              <ClaimIcon className="size-10" />
             </span>
-            <h2 className="text-lg font-bold">ما فيه مطالبات</h2>
+            <h2 className="text-xl font-extrabold">ما فيه مطالبات</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               لما يخرب جهاز وتروح للمتجر أو الوكيل، افتح الضمان من الرئيسية واضغط <strong>«سجّل مطالبة»</strong> عشان تتابعها هنا.
             </p>
@@ -56,9 +56,9 @@ export default function Claims() {
         ) : (
           <>
             <section className="grid grid-cols-3 gap-3">
-              <Stat label="مفتوحة" value={open} tone="text-amber-600 dark:text-amber-400" />
-              <Stat label="انحلّت" value={resolved} tone="text-emerald-600 dark:text-emerald-400" />
-              <Stat label="دفعت (ر.س)" value={formatMoney(cost).replace(' ر.س', '')} />
+              <Stat label="مفتوحة" value={open} className="bg-butter text-[#6b4e00] dark:bg-amber-950/40 dark:text-amber-200" />
+              <Stat label="انحلّت" value={resolved} className="bg-mint text-brand-700 dark:bg-emerald-950/40 dark:text-emerald-200" />
+              <Stat label="دفعت (ر.س)" value={formatMoney(cost).replace(' ر.س', '')} className="bg-lilac text-[#4a3391] dark:bg-violet-950/40 dark:text-violet-200" />
             </section>
             <div className="flex gap-2">
               {FILTERS.map(([id, label]) => (
@@ -66,7 +66,7 @@ export default function Claims() {
                   key={id}
                   onClick={() => setFilter(id)}
                   aria-pressed={filter === id}
-                  className={`min-h-10 rounded-full px-4 text-sm font-medium ring-1 ${filter === id ? 'bg-brand-700 text-white ring-brand-700 dark:bg-brand-600' : 'ring-slate-300 dark:ring-slate-700'}`}
+                  className={`min-h-10 rounded-full px-4 text-sm font-medium transition ${filter === id ? 'bg-brand-700 text-white dark:bg-brand-600' : 'bg-white text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'}`}
                 >
                   {label}
                 </button>
@@ -88,11 +88,11 @@ export default function Claims() {
   );
 }
 
-function Stat({ label, value, tone = '' }) {
+function Stat({ label, value, className = '' }) {
   return (
-    <div className="card px-3 py-3 text-center">
-      <p className={`text-2xl font-bold ${tone}`}>{value}</p>
-      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{label}</p>
+    <div className={`rounded-3xl px-3.5 py-3 ${className}`}>
+      <p className="num text-2xl leading-tight font-extrabold">{value}</p>
+      <p className="mt-0.5 text-sm font-medium opacity-90">{label}</p>
     </div>
   );
 }
